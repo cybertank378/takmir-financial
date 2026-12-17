@@ -18,6 +18,7 @@ describe("CurrencyField", () => {
     expect(parseRupiahInput("100.50")).toBe(100);
     expect(parseRupiahInput("100,75")).toBe(100);
     expect(parseRupiahInput("Rp 1.250.000")).toBe(1250000);
+    expect(parseRupiahInput("999999999999999999999")).toBeNull();
   });
 
   it("renders with tabular-nums and emits clean integer values on change", () => {
@@ -55,5 +56,44 @@ describe("CurrencyField", () => {
     fireEvent.change(input, { target: { value: "2500.75" } });
     expect(onChangeSpy).toHaveBeenLastCalledWith(2500);
     expect(input.value).toBe("Rp 2.500");
+
+    // Empty input & non-digit input -> null
+    fireEvent.change(input, { target: { value: "" } });
+    expect(onChangeSpy).toHaveBeenLastCalledWith(null);
+    fireEvent.change(input, { target: { value: "abc" } });
+    expect(onChangeSpy).toHaveBeenLastCalledWith(null);
+  });
+
+  it("clamps to maxAmount and renders error/helperText states", () => {
+    // Arrange
+    const onChangeSpy = vi.fn();
+
+    // Act
+    render(
+      <CurrencyField
+        label="Batas Maksimal"
+        value={100}
+        maxAmount={500000}
+        error="Nominal melebihi batas"
+        required
+        onChange={onChangeSpy}
+      />,
+    );
+
+    const input = screen.getByLabelText(/Batas Maksimal/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "900000" } });
+
+    // Assert
+    expect(onChangeSpy).toHaveBeenLastCalledWith(500000);
+    expect(screen.getByText("Nominal melebihi batas")).toBeTruthy();
+
+    render(
+      <CurrencyField
+        label="Dengan Bantuan"
+        helperText="Masukkan angka bulat"
+        disabled
+      />,
+    );
+    expect(screen.getByText("Masukkan angka bulat")).toBeTruthy();
   });
 });

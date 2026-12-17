@@ -1,12 +1,12 @@
 # System Architecture (ARCHITECTURE.md)
 
-Dokumen ini menjadi peta navigasi resmi bagi AI Agent agar selalu menempatkan file pada folder dan layer yang tepat sesuai standar **Hexagonal Architecture + DDD + Atomic Design**.
+Dokumen ini menjadi peta navigasi resmi bagi AI Agent agar selalu menempatkan file pada folder dan layer yang tepat sesuai standar **Hexagonal Architecture + DDD + Atomic Design + PWA (Mobile & Tablet)**.
 
 ---
 
 ## 1. Peran Next.js BFF & Hubungan dengan Backend Golang Microservices
 Aplikasi Next.js ini berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
-- **Browser / Client (`src/sections/*`, `src/modules/*/presentation/hooks/*`):** Memanggil Next.js Route Handlers di `src/app/api/*` menggunakan `src/shared/lib/api/*` (menangani CSRF, queue refresh token, abort controller, dan unwrap response).
+- **Browser / PWA Client (`src/sections/*`, `src/modules/*/presentation/hooks/*`):** Memanggil Next.js Route Handlers di `src/app/api/*` menggunakan `src/shared/lib/api/*` (menangani CSRF, queue refresh token, abort controller, deteksi offline, dan unwrap response).
 - **Next.js BFF (`src/app/api/*` -> `src/modules/*/{infrastructure,application,domain}`):**
   - Menjalankan validasi DTO (Zod), RBAC/Policy Engine (`src/security/*`), dan Context Request (`runWithRequestContext.ts`).
   - **Repository Adapter (`src/modules/<module>/infrastructure/repo/<Module>Repository.ts`):**
@@ -18,11 +18,16 @@ Aplikasi Next.js ini berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
 ## 2. Struktur Folder Lengkap & Tanggung Jawab
 
 ```text
-├── certificates/                  # Sertifikat SSL lokal
+├── certificates/                  # Sertifikat SSL lokal (diperlukan untuk uji PWA HTTPS lokal)
 ├── docs/                          # Dokumentasi proyek (PRD, ARCHITECTURE, RULES, dll.)
+├── public/
+│   ├── icons/                     # Ikon PWA (192x192, 512x512, maskable, apple-touch-icon)
+│   └── sw.js                      # Service Worker PWA (app shell cache & offline fallback)
 ├── prisma/                        # Skema DB BFF/Master Data, migrasi, & seeder CSV/TS
 ├── src/
 │   ├── app/                       # Delivery Layer (Next.js App Router)
+│   │   ├── manifest.ts            # Dynamic Web App Manifest (PWA metadata & theme_color)
+│   │   ├── offline/page.tsx       # Halaman fallback saat perangkat offline
 │   │   ├── (protected)/dashboard/ # Halaman terproteksi + dashboard per role
 │   │   ├── (public)/              # Auth pages (login, register, verify, reset)
 │   │   └── api/                   # BFF Route Handlers (WAJIB tipis via _factory.ts)
@@ -39,17 +44,33 @@ Aplikasi Next.js ini berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
 │   │   ├── organisms/             # Orkestrasi state & view (CreateView, EditView, DetailView, View)
 │   │   └── pages/                 # Entrypoint halaman (*Section.tsx) yang dipanggil oleh src/app/
 │   ├── security/                  # RBAC, policyEngine, fieldGuard, scopeGuard, auditLogger, sidebar menu
-│   ├── shared/                    # Client utilities, routes constants, & HTTP client (apiRequest, apiRefresh, apiCsrf)
+│   ├── shared/                    # Client utilities, routes constants, PWA helpers, & HTTP client
+│   │   ├── lib/api/               # apiRequest, apiRefresh, apiCsrf, apiQueue, createApiExecutor
+│   │   └── lib/pwa/               # registerServiceWorker.ts, usePwaInstall.ts, useNetworkStatus.ts
 │   ├── shared-ui/                 # Design System Primitives (SATU-SATUNYA sumber komponen UI dasar)
-│   │   ├── components/            # Button, Card, Modal, Table, TextField, Form/*, Grid/*
-│   │   └── layout/                # AppLayout, AppSidebar, AppTopbar, RecursiveSidebarItem
+│   │   ├── components/            # Button, Card, Modal, Table, TextField, Form/*, Grid/*, PwaInstallBanner, OfflineIndicator
+│   │   └── layout/                # AppLayout, AppSidebar, AppTopbar, AppMobileBottomNav, RecursiveSidebarItem
 │   ├── styles/globals.css
 │   └── proxy.ts                   # Next.js Request Proxy (Subdomain/Tenant resolver & Auth guard)
 ```
 
 ---
 
-## 3. Alur Eksekusi Request (End-to-End)
+## 3. Arsitektur PWA (Mobile & Tablet)
+1. **Web App Manifest (`src/app/manifest.ts`):**
+   - `display: "standalone"`, `orientation: "any"` (mendukung portrait di Mobile dan portrait/landscape di Tablet), `theme_color: "#059669"`, `background_color: "#F8FAFC"`.
+   - Menyediakan ikon standar (`192x192`, `512x512`) dan `purpose: "maskable"` untuk Android serta `apple-touch-icon` di `src/app/layout.tsx` untuk iOS/iPadOS.
+2. **Strategi Caching Service Worker (`public/sw.js`):**
+   - **Aset Statis (`/_next/static/*`, font, ikon):** *Cache-First* / *Stale-While-Revalidate* agar startup aplikasi di Mobile & Tablet terasa instan.
+   - **Navigasi Halaman:** *Network-First* dengan fallback ke `/offline` jika jaringan terputus.
+   - **API Finansial, Auth, & File Privat (`/api/auth/*`, `/api/journals/*`, `/api/files/*`, `/api/users/*`):** **WAJIB `Network-Only`** (DILARANG di-cache di Service Worker) demi mencegah kebocoran data lintas-tenant di perangkat bersama dan menjamin akurasi saldo real-time.
+3. **Lifecycle & UX Client (`src/shared/lib/pwa/`):**
+   - `useNetworkStatus.ts`: memantau `navigator.onLine` untuk menampilkan `OfflineIndicator` dan menonaktifkan tombol submit transaksi saat offline.
+   - `usePwaInstall.ts`: menangkap event `beforeinstallprompt` (Android/Chrome/Edge) serta mendeteksi iOS/iPadOS Safari untuk menampilkan panduan instalasi ringkas pada `PwaInstallBanner`.
+
+---
+
+## 4. Alur Eksekusi Request (End-to-End)
 
 ### A. Alur API BFF (Server-Side)
 1. `src/proxy.ts` mengekstrak subdomain tenant & memvalidasi sesi dasar.

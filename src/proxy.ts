@@ -50,7 +50,7 @@ export function resolveTenantSlugFromHost(
   return env.NEXT_PUBLIC_DEV_TENANT_SLUG;
 }
 
-function isPublicPath(pathname: string): boolean {
+export function isPublicPath(pathname: string): boolean {
   if (
     PUBLIC_PAGE_PATHS.includes(pathname as (typeof PUBLIC_PAGE_PATHS)[number])
   ) {

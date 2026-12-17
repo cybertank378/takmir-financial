@@ -13,7 +13,7 @@ Dokumen ini menjelaskan batas tanggung jawab antara **Database BFF/Master Data (
 | **Donasi & Payment Gateway** (`campaigns`, `donations`) | Golang `donation-service` (`donation_db`) | Via HTTP/API Gateway adapter di `modules/donations/infrastructure/repo/` |
 | **Master Wilayah, Referensi, Direktori Publik, File Metadata, & BFF Audit/Cache** | Next.js BFF (`prisma/schema.prisma`) | Via `src/libs/prisma.ts` & `src/libs/PrismaTransaction.ts` |
 
-> **Aturan Penting:** Jangan pernah menduplikasi atau memodifikasi tabel transaksi `journal_entries` langsung lewat Prisma jika transaksi dikelola oleh Golang `ledger-service`. Semua mutasi finansial WAJIB melalui kontrak API Backend Golang agar aturan Double-Entry, RLS, dan Outbox tetap terjaga.
+> **Aturan Penting:** Jangan pernah menduplikasi atau memodifikasi tabel transaksi `journal_entries` langsung lewat Prisma jika transaksi dikelola oleh Golang `ledger-service`. Semua mutasi finansial WAJIB melalui kontrak API Backend Golang agar aturan Double-Entry, RLS, dan Outbox tetap terjaga. Demikian pula pada sisi **PWA (Mobile & Tablet)**, data transaksi finansial DILARANG disimpan di IndexedDB atau Service Worker Cache.
 
 ---
 

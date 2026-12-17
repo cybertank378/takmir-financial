@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { proxy, resolveTenantSlugFromHost } from "./proxy";
+import { isPublicPath, proxy, resolveTenantSlugFromHost } from "./proxy";
 
 describe("proxy & tenant resolution", () => {
   it("extracts subdomain from host and excludes takmirdigital and api", () => {
@@ -15,6 +15,19 @@ describe("proxy & tenant resolution", () => {
     ).toBeUndefined();
     expect(resolveTenantSlugFromHost("al-falah.localhost:3000")).toBe(
       "al-falah",
+    );
+    expect(resolveTenantSlugFromHost(null)).toBe(
+      process.env.NEXT_PUBLIC_DEV_TENANT_SLUG,
+    );
+    expect(resolveTenantSlugFromHost("localhost:3000")).toBe(
+      process.env.NEXT_PUBLIC_DEV_TENANT_SLUG,
+    );
+    expect(resolveTenantSlugFromHost("ltmnukotatangerang.com")).toBeUndefined();
+    expect(
+      resolveTenantSlugFromHost("a.b.ltmnukotatangerang.com"),
+    ).toBeUndefined();
+    expect(resolveTenantSlugFromHost("custom.example.org")).toBe(
+      process.env.NEXT_PUBLIC_DEV_TENANT_SLUG,
     );
   });
 
@@ -49,14 +62,26 @@ describe("proxy & tenant resolution", () => {
       "/",
       "/login",
       "/register",
+      "/public",
       "/public/tv",
       "/api/auth/login",
+      "/api/public/dashboard",
     ]) {
       const req = new NextRequest(`http://localhost:3000${path}`, {
-        headers: { host: "localhost:3000" },
+        headers: {
+          host: "localhost:3000",
+          "x-request-id": "req-preset",
+        },
       });
       const res = proxy(req);
       expect(res.status).toBe(200);
+      expect(res.headers.get("x-request-id")).toBe("req-preset");
     }
+
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/public")).toBe(true);
+    expect(isPublicPath("/public/tv")).toBe(true);
+    expect(isPublicPath("/api/auth/login")).toBe(true);
+    expect(isPublicPath("/dashboard")).toBe(false);
   });
 });

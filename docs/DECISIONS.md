@@ -28,3 +28,9 @@ Catatan keputusan arsitektur frontend & BFF agar konsisten di seluruh sesi penge
 - **Status:** Accepted
 - **Keputusan:** UseCase dan Service mengembalikan `Result<T>` (`src/core/base/Result.ts`) alih-alih melempar error tidak terstruktur.
 - **Alasan:** Memaksa controller menangani seluruh jalur sukses dan gagal secara eksplisit (*type-safe*) sebelum dikirim lewat `HttpResultHandler.ts`.
+
+## ADR-FE-006: Progressive Web App (PWA) untuk Mobile & Tablet dengan Kebijakan Online-First Finansial
+- **Tanggal:** 2026-12-17
+- **Status:** Accepted
+- **Keputusan:** Mengimplementasikan PWA (`src/app/manifest.ts`, `public/sw.js`, `PwaInstallBanner`, `OfflineIndicator`) untuk pengalaman layaknya aplikasi native pada Mobile (`< 640px`) dan Tablet (`640px–1023px`), dengan kebijakan Service Worker **Network-Only** untuk seluruh endpoint `/api/auth/*`, `/api/files/*`, dan mutasi finansial.
+- **Alasan:** Pengurus DKM (Bendahara/Ketua) mayoritas mengakses aplikasi dari HP atau Tablet di masjid. PWA menghilangkan friksi distribusi App Store/Play Store, sementara kebijakan *Network-Only* pada API sensitif mencegah kebocoran data lintas-tenant di cache perangkat bersama dan menghindari konflik saldo akuntansi Double-Entry akibat sinkronisasi offline.
