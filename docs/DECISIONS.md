@@ -1,0 +1,30 @@
+# Architecture Decision Records (DECISIONS.md)
+
+Catatan keputusan arsitektur frontend & BFF agar konsisten di seluruh sesi pengembangan.
+
+---
+
+## ADR-FE-001: Next.js BFF dengan Hexagonal DDD + `_factory.ts`
+- **Status:** Accepted
+- **Keputusan:** Seluruh interaksi client menuju backend melewati Next.js Route Handlers (`src/app/api/*`) yang memanggil modul Hexagonal (`src/modules/*`) melalui `_factory.ts`.
+- **Alasan:** Menyimpan Access/Refresh Token di `HttpOnly` cookie (tahan terhadap XSS), menyentralisasi CSRF (`apiCsrf.ts`), RBAC (`policyEngine.ts`), dan pemetaan error (`HttpResultHandler.ts`).
+
+## ADR-FE-002: Kewajiban Tunggal Menggunakan `src/shared-ui/components/*.tsx`
+- **Status:** Accepted
+- **Keputusan:** Semua komponen UI di `src/sections/` dan `src/app/` wajib menggunakan primitif dari `src/shared-ui/components/*` dan layout dari `src/shared-ui/layout/*`.
+- **Alasan:** Menjamin konsistensi visual (palet Emerald/Slate, `tabular-nums`, aksesibilitas) dan mempermudah perubahan tema global tanpa mengedit puluhan file halaman.
+
+## ADR-FE-003: Atomic Design di `src/sections/<module>/` Terpisah dari `src/modules/<module>/`
+- **Status:** Accepted
+- **Keputusan:** Logika domain/aplikasi/API hooks berada di `src/modules/<module>/`, sedangkan tampilan UI dipecah secara hierarkis (`atoms` -> `molecules` -> `organisms` -> `pages`) di `src/sections/<module>/`.
+- **Alasan:** Memisahkan *business logic* dari *visual presentation* secara tegas, membuat komponen UI mudah diuji dan digunakan ulang.
+
+## ADR-FE-004: Biome Menggantikan ESLint + Prettier
+- **Status:** Accepted
+- **Keputusan:** Menggunakan satu tool (`biome.json`) untuk linting dan formatting.
+- **Alasan:** Eksekusi jauh lebih cepat pada proyek dengan banyak modul Hexagonal dan menghindari konflik konfigurasi antara ESLint dan Prettier.
+
+## ADR-FE-005: `Result<T>` Pattern di Core Layer
+- **Status:** Accepted
+- **Keputusan:** UseCase dan Service mengembalikan `Result<T>` (`src/core/base/Result.ts`) alih-alih melempar error tidak terstruktur.
+- **Alasan:** Memaksa controller menangani seluruh jalur sukses dan gagal secara eksplisit (*type-safe*) sebelum dikirim lewat `HttpResultHandler.ts`.
