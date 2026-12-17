@@ -37,11 +37,11 @@ Seluruh unit test (Vitest) wajib mengikuti pola **Triple-A (Arrange – Act – 
 - [x] Pengujian blackbox Fase 2: skenario input pemasukan/pengeluaran (termasuk ambang batas `PENDING_APPROVAL`), aksi Reversal jurnal `POSTED`, dan proteksi akses file bukti privat.
 
 ## Fase 3: Modul `donations` & `reports` (QRIS, Laporan ISAK 35, & Export)
-- [ ] Implementasi modul `donations` & `campaigns` terhubung ke Golang `donation-service`.
-- [ ] Implementasi modul `reports` (Laporan Jumat, Neraca & Aktivitas ISAK 35) + export CSV UTF-8 BOM (`CsvExportAdapter`).
-- [ ] Implementasi `src/sections/reports/` & `src/sections/donations/` menggunakan `shared-ui`.
-- [ ] Unit test modul Fase 3 (Vitest — Triple-A positif & negatif, 100% coverage): seluruh UseCase/Mapper/Validator donasi & kampanye, kalkulasi laporan ISAK 35, dan generator export CSV UTF-8 BOM.
-- [ ] Pengujian blackbox Fase 3: skenario pembuatan kampanye QRIS, verifikasi laporan Jumat & ISAK 35, serta download file export CSV/PDF.
+- [x] Implementasi modul `donations` & `campaigns` terhubung ke Golang `donation-service`.
+- [x] Implementasi modul `reports` (Laporan Jumat, Neraca & Aktivitas ISAK 35) + export CSV UTF-8 BOM (`CsvExportAdapter`).
+- [x] Implementasi `src/sections/reports/` & `src/sections/donations/` menggunakan `shared-ui`.
+- [x] Unit test modul Fase 3 (Vitest — Triple-A positif & negatif, 100% coverage): seluruh UseCase/Mapper/Validator donasi & kampanye, kalkulasi laporan ISAK 35, dan generator export CSV UTF-8 BOM.
+- [x] Pengujian blackbox Fase 3: skenario pembuatan kampanye QRIS, verifikasi laporan Jumat & ISAK 35, serta download file export CSV/PDF.
 
 ## Fase 4: Portal Publik, Mode Layar TV Masjid 16:9, PWA Mobile/Tablet, & Hardening
 - [ ] Implementasi `src/app/api/public/*` (`dashboard`, `directory`, `export`) + halaman publik `src/app/page.tsx` dan `/public/[slug]/tv`.

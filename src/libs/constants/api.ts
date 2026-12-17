@@ -36,11 +36,19 @@ export const CONSTANTS_API = {
   },
   DONATIONS: {
     CAMPAIGNS: "/api/v1/donations/campaigns",
+    CAMPAIGN_BY_ID: (id: string) => `/api/v1/donations/campaigns/${id}`,
+    CAMPAIGN_STATUS: (id: string) => `/api/v1/donations/campaigns/${id}/status`,
     DONATIONS: "/api/v1/donations",
+    DONATION_BY_ID: (id: string) => `/api/v1/donations/${id}`,
+    CHECKOUT: "/api/v1/donations/checkout",
   },
   REPORTS: {
     SUMMARY: "/api/v1/reports/summary",
+    FRIDAY_SUMMARY: "/api/v1/reports/friday-summary",
     ISAK35: "/api/v1/reports/isak35",
+    ISAK35_POSITION: "/api/v1/reports/isak35/position",
+    ISAK35_ACTIVITY: "/api/v1/reports/isak35/activity",
+    EXPORT: "/api/v1/reports/export",
   },
   PUBLIC: {
     TV_SUMMARY: (slug: string) => `/api/v1/public/${slug}/tv-summary`,
