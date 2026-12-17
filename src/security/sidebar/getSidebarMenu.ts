@@ -104,7 +104,7 @@ const BASE_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   },
 ];
 
-function filterItems(
+export function filterSidebarItems(
   items: readonly SidebarItem[],
   role: string,
 ): SidebarItem[] {
@@ -116,7 +116,7 @@ function filterItems(
     }
 
     if (item.children?.length) {
-      const visibleChildren = filterItems(item.children, role);
+      const visibleChildren = filterSidebarItems(item.children, role);
       if (visibleChildren.length === 0) {
         continue;
       }
@@ -142,7 +142,7 @@ export function getSidebarMenu(
   return groups
     .map((group) => ({
       ...group,
-      items: filterItems(group.items, role),
+      items: filterSidebarItems(group.items, role),
     }))
     .filter((group) => group.items.length > 0);
 }

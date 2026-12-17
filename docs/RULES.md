@@ -6,7 +6,7 @@ Aturan teknis ketat yang wajib dipatuhi oleh developer dan AI Agent.
 
 ## 1. Aturan Wajib Komponen UI (`src/shared-ui/components/*.tsx`)
 1. **DILARANG membuat komponen primitif duplikat** di dalam `src/sections/` atau `src/app/`.
-2. Seluruh tombol, input teks, dropdown, checkbox, tabel, modal, card, badge, alert, dan grid form **WAJIB** diimpor dari `@/shared-ui/components/*` (misalnya `Button`, `TextField`, `Table`, `Card`, `Modal`, `Form/FormControl`, `Form/FormGrid`, `Form/FormLayout`, `Grid/AutoFormGrid`).
+2. Seluruh tombol, input teks, dropdown, checkbox, tabel, modal, card, badge, alert, dan grid form **WAJIB** diimpor dari `@/shared-ui/components/*` (misalnya `Button`, `TextField`, `Table`, `Card`, `Modal`, `Form/FormControl`, `Form/FormGrid`, `Form/FormLayout`, `Grid/AutoFormGrid`, `PwaInstallBanner`, `OfflineIndicator`).
 3. Jika sebuah primitif UI belum ada di `src/shared-ui/components/`, buat terlebih dahulu primitif generik yang reusable di `src/shared-ui/components/`, baru gunakan di `src/sections/<module>/`.
 
 ---
@@ -34,7 +34,15 @@ Aturan teknis ketat yang wajib dipatuhi oleh developer dan AI Agent.
 
 ---
 
-## 4. Library & Tooling
+## 4. Aturan Keamanan PWA (Mobile & Tablet)
+1. **DILARANG meng-cache response API sensitif di Service Worker:** Endpoint `/api/auth/*`, `/api/files/*`, `/api/journals/*`, `/api/users/*`, dan seluruh request `POST`/`PATCH`/`DELETE` WAJIB menggunakan strategi **`Network-Only`**.
+2. **Wajib Bersihkan Cache Saat Logout:** Saat user memanggil logout, pastikan tidak ada data sesi atau cache privat tersisa di browser/PWA storage.
+3. **Proteksi Mutasi Saat Offline:** Hook `useNetworkStatus` wajib menonaktifkan aksi submit mutasi keuangan ketika perangkat offline dan menampilkan `OfflineIndicator`.
+4. **Safe Area & Viewport:** Seluruh layout Mobile/Tablet PWA wajib memakai `100dvh` dan `env(safe-area-inset-*)` agar tidak terpotong notch atau home indicator.
+
+---
+
+## 5. Library & Tooling
 - **Formatter & Linter:** Wajib gunakan **Biome** (`biome.json`). Jangan tambahkan `.eslintrc` atau `.prettierrc`.
 - **Validasi:** Wajib **Zod** di `infrastructure/validators/<module>.validator.ts`.
 - **Testing:** Wajib **Vitest** (`vitest.config.ts`). Setiap UseCase dan Mapper wajib memiliki unit test.

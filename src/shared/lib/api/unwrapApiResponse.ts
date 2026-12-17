@@ -18,13 +18,15 @@ export async function unwrapApiResponse<T>(
 
   if (!response.ok || !payload || !payload.success) {
     const errorMessage =
-      payload && !payload.success
-        ? payload.message
-        : response.statusText || "Permintaan gagal diproses";
+      (payload && !payload.success ? payload.message : undefined) ||
+      response.statusText ||
+      "Permintaan gagal diproses";
     const errorCode =
-      payload && !payload.success ? payload.error.code : "ERR_API_REQUEST";
+      payload && !payload.success
+        ? (payload.error?.code ?? "ERR_API_REQUEST")
+        : "ERR_API_REQUEST";
     const errorDetails =
-      payload && !payload.success ? payload.error.details : undefined;
+      payload && !payload.success ? payload.error?.details : undefined;
 
     throw new ApiError(errorMessage, {
       code: errorCode,
