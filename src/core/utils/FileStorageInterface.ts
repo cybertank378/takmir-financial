@@ -1,17 +1,19 @@
-export interface SaveFileInput {
-  tenantId: string;
-  fileName: string;
-  buffer: Uint8Array | ArrayBuffer;
+export interface SaveFileOptions {
+  readonly contentType?: string;
+  readonly folder?: string;
 }
 
 export interface StoredFileResult {
-  storagePath: string;
-  sizeBytes: number;
+  readonly storageKey: string;
+  readonly sizeBytes: number;
 }
 
 export interface FileStorageInterface {
-  save(input: SaveFileInput): Promise<StoredFileResult>;
-  read(storagePath: string): Promise<Uint8Array>;
-  delete(storagePath: string): Promise<void>;
-  exists(storagePath: string): Promise<boolean>;
+  save(
+    buffer: Uint8Array,
+    extension: string,
+    options?: SaveFileOptions,
+  ): Promise<StoredFileResult>;
+  read(storageKey: string): Promise<Uint8Array | null>;
+  remove(storageKey: string): Promise<void>;
 }

@@ -147,37 +147,54 @@ describe("Core Utils (Triple-A)", () => {
     expect(errPrimitiveRes.status).toBe(500);
   });
 
-  it("saves, reads, checks existence, deletes, and blocks traversal in LocalFileStorageService", async () => {
+  it("saves, reads, removes, and blocks traversal in LocalFileStorageService", async () => {
     // Arrange
     const tempDir = await mkdtemp(path.join(os.tmpdir(), "takmir-storage-"));
     const storage = new LocalFileStorageService(tempDir);
 
     try {
-      // Act: Save Uint8Array & ArrayBuffer
-      const saved1 = await storage.save({
-        tenantId: "tenant-1",
-        fileName: "bukti.txt",
-        buffer: new TextEncoder().encode("kwitansi-1"),
-      });
-      const arrayBuf = new Uint8Array([65, 66]).buffer;
-      const saved2 = await storage.save({
-        tenantId: "tenant-1",
-        fileName: "bukti2.bin",
-        buffer: arrayBuf,
-      });
+      // Act: Save with folder & without folder
+      const saved1 = await storage.save(
+        new TextEncoder().encode("kwitansi-1"),
+        "txt",
+        { folder: "tenant-1/receipts", contentType: "text/plain" },
+      );
+      const saved2 = await storage.save(new Uint8Array([65, 66]), ".bin");
 
-      // Assert: Read & Exists
-      expect(await storage.exists(saved1.storagePath)).toBe(true);
-      expect(
-        new TextDecoder().decode(await storage.read(saved1.storagePath)),
-      ).toBe("kwitansi-1");
-      expect((await storage.read(saved2.storagePath)).byteLength).toBe(2);
+      // Assert: Read & verify content
+      expect(saved1.storageKey).toMatch(
+        /^tenant-1\/receipts\/[a-f0-9-]+\.txt$/,
+      );
+      const read1 = await storage.read(saved1.storageKey);
+      expect(read1).not.toBeNull();
+      expect(new TextDecoder().decode(read1 ?? new Uint8Array())).toBe(
+        "kwitansi-1",
+      );
+      expect((await storage.read(saved2.storageKey))?.byteLength).toBe(2);
 
-      // Act: Delete & check non-existent
-      await storage.delete(saved1.storagePath);
-      expect(await storage.exists(saved1.storagePath)).toBe(false);
+      // Act: Remove & verify null on missing
+      await storage.remove(saved1.storageKey);
+      expect(await storage.read(saved1.storageKey)).toBeNull();
+      await expect(storage.remove(saved1.storageKey)).resolves.toBeUndefined();
 
-      // Negative: Path traversal guard (resolveSafePath)
+      // Negative: invalid extension, invalid folder, & path traversal
+      await expect(storage.save(new Uint8Array([1]), "exe!@#")).rejects.toThrow(
+        /Ekstensi file tidak valid/,
+      );
+      await expect(
+        storage.save(new Uint8Array([1]), "jpg", { folder: "../secret" }),
+      ).rejects.toThrow(/Nama folder penyimpanan tidak valid/);
+      await expect(
+        storage.save(new Uint8Array([1]), "jpg", { folder: "   " }),
+      ).rejects.toThrow(/Nama folder penyimpanan tidak valid/);
+      await expect(storage.read("../etc/passwd")).rejects.toThrow(
+        /Akses path penyimpanan tidak valid/,
+      );
+      await expect(storage.remove("/root/secret.png")).rejects.toThrow(
+        /Akses path penyimpanan tidak valid/,
+      );
+
+      // Negative: resolveSafePath outside baseDir
       const resolveSafePath = (
         storage as unknown as { resolveSafePath: (p: string) => string }
       ).resolveSafePath.bind(storage);

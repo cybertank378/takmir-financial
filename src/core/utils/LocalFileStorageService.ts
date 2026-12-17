@@ -1,12 +1,26 @@
-import { constants } from "node:fs";
-import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AppError } from "@/core/errors/AppError";
 import type {
   FileStorageInterface,
-  SaveFileInput,
+  SaveFileOptions,
   StoredFileResult,
 } from "./FileStorageInterface";
+
+const SAFE_SEGMENT_REGEX = /^[a-z0-9_-]+$/i;
+const SAFE_EXTENSION_REGEX = /^[a-z0-9]+$/i;
+
+function normalizeSegment(segment: string): string {
+  return segment.trim().replace(/^\/+|\/+$/g, "");
+}
+
+function isNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+  return (err as { readonly code?: string }).code === "ENOENT";
+}
 
 export class LocalFileStorageService implements FileStorageInterface {
   private readonly baseDir: string;
@@ -15,11 +29,21 @@ export class LocalFileStorageService implements FileStorageInterface {
     this.baseDir = path.resolve(baseDir);
   }
 
-  private resolveSafePath(relativePath: string): string {
-    const normalized = path
-      .normalize(relativePath)
-      .replace(/^(\.\.(\/|\\|$))+/, "");
-    const resolved = path.resolve(this.baseDir, normalized);
+  private resolveSafePath(storageKey: string): string {
+    const trimmed = storageKey.trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith("/") ||
+      trimmed.includes("..") ||
+      trimmed.includes("\\")
+    ) {
+      throw new AppError("Akses path penyimpanan tidak valid", {
+        code: "ERR_INVALID_STORAGE_PATH",
+        statusCode: 400,
+      });
+    }
+
+    const resolved = path.resolve(this.baseDir, trimmed);
 
     if (
       resolved !== this.baseDir &&
@@ -34,45 +58,74 @@ export class LocalFileStorageService implements FileStorageInterface {
     return resolved;
   }
 
-  public async save(input: SaveFileInput): Promise<StoredFileResult> {
-    const safeTenant = input.tenantId.replace(/[^a-zA-Z0-9_-]/g, "_");
-    const safeFileName = `${crypto.randomUUID()}-${path.basename(input.fileName).replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-    const relativePath = path.join(safeTenant, safeFileName);
-    const fullPath = this.resolveSafePath(relativePath);
+  public async save(
+    buffer: Uint8Array,
+    extension: string,
+    options?: SaveFileOptions,
+  ): Promise<StoredFileResult> {
+    const cleanExt = extension.replace(/^\./, "").toLowerCase();
+    if (!SAFE_EXTENSION_REGEX.test(cleanExt)) {
+      throw new AppError("Ekstensi file tidak valid", {
+        code: "ERR_INVALID_EXTENSION",
+        statusCode: 400,
+      });
+    }
+
+    const segments: string[] = [];
+    if (options?.folder) {
+      const cleanFolder = normalizeSegment(options.folder).toLowerCase();
+      if (!cleanFolder) {
+        throw new AppError("Nama folder penyimpanan tidak valid", {
+          code: "ERR_INVALID_FOLDER",
+          statusCode: 400,
+        });
+      }
+      for (const part of cleanFolder.split("/")) {
+        if (!part || !SAFE_SEGMENT_REGEX.test(part)) {
+          throw new AppError("Nama folder penyimpanan tidak valid", {
+            code: "ERR_INVALID_FOLDER",
+            statusCode: 400,
+          });
+        }
+        segments.push(part);
+      }
+    }
+
+    segments.push(`${randomUUID()}.${cleanExt}`);
+    const storageKey = segments.join("/");
+    const fullPath = this.resolveSafePath(storageKey);
 
     await mkdir(path.dirname(fullPath), { recursive: true });
-
-    const data =
-      input.buffer instanceof Uint8Array
-        ? input.buffer
-        : new Uint8Array(input.buffer);
-
-    await writeFile(fullPath, data);
+    await writeFile(fullPath, buffer);
 
     return {
-      storagePath: relativePath.replace(/\\/g, "/"),
-      sizeBytes: data.byteLength,
+      storageKey,
+      sizeBytes: buffer.byteLength,
     };
   }
 
-  public async read(storagePath: string): Promise<Uint8Array> {
-    const fullPath = this.resolveSafePath(storagePath);
-    const buffer = await readFile(fullPath);
-    return new Uint8Array(buffer);
-  }
-
-  public async delete(storagePath: string): Promise<void> {
-    const fullPath = this.resolveSafePath(storagePath);
-    await unlink(fullPath);
-  }
-
-  public async exists(storagePath: string): Promise<boolean> {
+  public async read(storageKey: string): Promise<Uint8Array | null> {
+    const fullPath = this.resolveSafePath(storageKey);
     try {
-      const fullPath = this.resolveSafePath(storagePath);
-      await access(fullPath, constants.F_OK);
-      return true;
-    } catch {
-      return false;
+      const buffer = await readFile(fullPath);
+      return new Uint8Array(buffer);
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  public async remove(storageKey: string): Promise<void> {
+    const fullPath = this.resolveSafePath(storageKey);
+    try {
+      await unlink(fullPath);
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        return;
+      }
+      throw err;
     }
   }
 }

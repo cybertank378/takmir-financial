@@ -28,12 +28,13 @@ Seluruh unit test (Vitest) wajib mengikuti pola **Triple-A (Arrange – Act – 
 - [x] Pengujian blackbox Fase 1: skenario end-to-end form login/register, pembatasan akses `OWNER` vs `TREASURER`/`AUDITOR`/`STAFF`, serta tampilan dashboard per role.
 
 ## Fase 2: Modul `funds`, `accounts`, & `journals` (Core Keuangan ISAK 35)
-- [ ] Implementasi Value Object `Money` (integer Rupiah) dan modul `funds` & `accounts` (COA ISAK 35).
-- [ ] Implementasi modul `journals` (`CreateJournalUseCase`, `ApproveJournalUseCase`, `ReverseJournalUseCase`, `PaginateJournalsUseCase`) yang terhubung ke Golang `ledger-service`.
-- [ ] Implementasi Atomic Design di `src/sections/journals/` (`atoms/`, `molecules/JournalFormView`, `molecules/JournalTableView`, `organisms/`, `pages/`) — 100% menggunakan `src/shared-ui/components/*`.
-- [ ] Implementasi private file streaming bukti kwitansi di `src/app/api/files/[documentId]/route.ts`.
-- [ ] Unit test modul Fase 2 (Vitest — Triple-A positif & negatif, 100% coverage): Value Object `Money`, aturan keseimbangan double-entry, seluruh UseCase/Mapper/Controller (`funds`, `accounts`, `journals`), dan validator jurnal.
-- [ ] Pengujian blackbox Fase 2: skenario input pemasukan/pengeluaran (termasuk ambang batas `PENDING_APPROVAL`), aksi Reversal jurnal `POSTED`, dan proteksi akses file bukti privat.
+- [x] Implementasi Value Object `Money` (integer Rupiah) dan modul `funds` & `accounts` (COA ISAK 35).
+- [x] Implementasi modul `journals` (`CreateJournalUseCase`, `ApproveJournalUseCase`, `ReverseJournalUseCase`, `PaginateJournalsUseCase`) yang terhubung ke Golang `ledger-service`.
+- [x] Implementasi Atomic Design di `src/sections/journals/` (`atoms/`, `molecules/JournalFormView`, `molecules/JournalTableView`, `organisms/`, `pages/`) — 100% menggunakan `src/shared-ui/components/*`.
+- [x] Implementasi private file upload (`/api/files/upload`) & streaming bukti kwitansi (`/api/files/[documentId]`) dengan penyimpanan **Cloudflare R2** (`CloudflareR2StorageService` + `createFileStorageService` fallback lokal), RBAC & `scopeGuard`, lengkap dengan unit test (`CloudflareR2StorageService.spec.ts`, `filesModule.spec.ts`) dan blackbox test (`tests/blackbox/filesR2.blackbox.spec.ts`).
+- [x] Integrasi Docker Compose (`docker-compose.yml`), Traefik wildcard subdomain (`<slug>.ltmnukotatangerang.com` tanpa bentrok dengan `takmirdigital` & `api` / `/api/v1/`), external networks (`saas-network` & `saas-db-network`), port `2008` (bebas bentrok dengan backend `2000`–`2007` & portal `4000`), endpoint `/api/health`, `next.config.ts` (R2 `remotePatterns` & `standalone`), serta proteksi `/api/files/*` di `src/proxy.ts`.
+- [x] Unit test modul Fase 2 (Vitest — Triple-A positif & negatif, 100% coverage): Value Object `Money`, aturan keseimbangan double-entry, seluruh UseCase/Mapper/Controller (`funds`, `accounts`, `journals`), dan validator jurnal.
+- [x] Pengujian blackbox Fase 2: skenario input pemasukan/pengeluaran (termasuk ambang batas `PENDING_APPROVAL`), aksi Reversal jurnal `POSTED`, dan proteksi akses file bukti privat.
 
 ## Fase 3: Modul `donations` & `reports` (QRIS, Laporan ISAK 35, & Export)
 - [ ] Implementasi modul `donations` & `campaigns` terhubung ke Golang `donation-service`.
