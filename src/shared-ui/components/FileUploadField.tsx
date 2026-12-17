@@ -13,6 +13,7 @@ export interface FileUploadFieldProps {
   readonly helperText?: string;
   readonly error?: boolean | string;
   readonly accept?: string;
+  readonly capture?: "user" | "environment";
   readonly required?: boolean;
   readonly disabled?: boolean;
   readonly value?: File | null;
@@ -25,6 +26,7 @@ export function FileUploadField({
   helperText,
   error,
   accept = "image/*,application/pdf",
+  capture,
   required,
   disabled,
   value,
@@ -50,6 +52,7 @@ export function FileUploadField({
         id={inputId}
         type="file"
         accept={accept}
+        capture={capture}
         disabled={disabled}
         className="sr-only"
         onChange={(event) => {

@@ -21,10 +21,17 @@ export const CONSTANTS_API = {
   },
   LEDGER: {
     FUNDS: "/api/v1/ledger/funds",
+    FUND_SUMMARY: "/api/v1/ledger/funds/summary",
+    FUND_BY_ID: (id: string) => `/api/v1/ledger/funds/${id}`,
     ACCOUNTS: "/api/v1/ledger/accounts",
+    ACCOUNT_BY_ID: (id: string) => `/api/v1/ledger/accounts/${id}`,
     JOURNALS: "/api/v1/ledger/journals",
+    JOURNAL_BY_ID: (id: string) => `/api/v1/ledger/journals/${id}`,
     JOURNAL_APPROVE: (id: string) => `/api/v1/ledger/journals/${id}/approve`,
     JOURNAL_REVERSE: (id: string) => `/api/v1/ledger/journals/${id}/reverse`,
+    TRANSACTION_INCOME: "/api/v1/ledger/transactions/income",
+    TRANSACTION_EXPENSE: "/api/v1/ledger/transactions/expense",
+    TRANSACTION_TRANSFER: "/api/v1/ledger/transactions/transfer",
     PERIODS_CLOSE: "/api/v1/ledger/periods/close",
   },
   DONATIONS: {

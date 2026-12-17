@@ -23,7 +23,11 @@ export const PROTECTED_ROUTES = {
   SETTINGS: "/dashboard/settings",
 } as const;
 
-export const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/public/"] as const;
+export const PUBLIC_API_PREFIXES = [
+  "/api/auth/",
+  "/api/public/",
+  "/api/health",
+] as const;
 
 export const PUBLIC_PAGE_PATHS = [
   PUBLIC_ROUTES.HOME,

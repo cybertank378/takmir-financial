@@ -1,0 +1,89 @@
+# =============================================================================
+# MasjidFin / TakmirFinance — Frontend & BFF Next.js
+# =============================================================================
+# Terintegrasi dengan:
+#   - `saas-network`    (External Traefik + Cloudflared + api-gateway:2000)
+#   - `saas-db-network` (External PgBouncer saas-pgbouncer:5432 + microservices)
+#
+# Alokasi Port 200X (Bebas Bentrok):
+#   - 2000 : api-gateway (Golang)
+#   - 2001 : tenant-iam-api (HTTP) / 2006 (gRPC)
+#   - 2002 : ledger-api (HTTP) / 2007 (gRPC)
+#   - 2003 : donation-api
+#   - 2004 : reporting-api
+#   - 2005 : audit-notif-api
+#   - 2008 : takmir-finance-web (Next.js Frontend & BFF — service ini)
+#   - 4000 : takmir-digital-app (Portal utama)
+#   - 4008 : takmir-waha-gateway
+# =============================================================================
+
+name: takmir-finance
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_VERSION: "24"
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://finance.ltmnukotatangerang.com}
+        NEXT_PUBLIC_BASE_DOMAIN: ${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}
+        NEXT_PUBLIC_R2_PUBLIC_URL: ${NEXT_PUBLIC_R2_PUBLIC_URL:-}
+    container_name: takmir-finance-app
+    hostname: takmir-finance
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-2008}:2008"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - NODE_ENV=production
+      - PORT=2008
+      - HOSTNAME=0.0.0.0
+      - BACKEND_API_URL=${BACKEND_API_URL:-http://api-gateway:2000}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://finance.ltmnukotatangerang.com}
+      - NEXT_PUBLIC_BASE_DOMAIN=${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}
+      - NEXT_PUBLIC_DEV_TENANT_SLUG=${NEXT_PUBLIC_DEV_TENANT_SLUG:-}
+      - NEXT_PUBLIC_R2_PUBLIC_URL=${NEXT_PUBLIC_R2_PUBLIC_URL:-}
+      - TAKMIR_SESSION_COOKIE_NAME=${TAKMIR_SESSION_COOKIE_NAME:-takmir_session}
+      - DATABASE_URL=${DATABASE_URL}
+      - DIRECT_URL=${DIRECT_URL:-}
+      # Cloudflare R2 Object Storage (S3-compatible) & Local Fallback
+      - STORAGE_DRIVER=${STORAGE_DRIVER:-r2}
+      - STORAGE_ROOT=${STORAGE_ROOT:-/app/storage/uploads}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ENDPOINT=${R2_ENDPOINT:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - R2_PREFIX=${R2_PREFIX:-takmir-digital}
+      - R2_PUBLIC_URL=${R2_PUBLIC_URL:-${NEXT_PUBLIC_R2_PUBLIC_URL:-}}
+    volumes:
+      - takmir_finance_uploads:/app/storage/uploads
+    networks:
+      - saas-network
+      - saas-db-network
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=saas-network'
+      - 'traefik.http.routers.masjidfin-web.rule=HostRegexp(`^[a-z0-9-]+\\.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}$`) && !Host(`takmirdigital.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}`) && !Host(`api.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}`) && !PathPrefix(`/api/v1/`)'
+      - 'traefik.http.routers.masjidfin-web.entrypoints=web'
+      - 'traefik.http.services.masjidfin-web.loadbalancer.server.port=2008'
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2008/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  takmir_finance_uploads:
+
+networks:
+  saas-network:
+    name: saas-network
+    external: true
+  saas-db-network:
+    name: saas-db-network
+    external: true

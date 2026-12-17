@@ -81,6 +81,32 @@ export function proxy(request: NextRequest): NextResponse {
     requestHeaders.set(TENANT_SLUG_HEADER, tenantSlug);
   }
 
+  const isPrivateFileApi =
+    pathname === "/api/files" || pathname.startsWith("/api/files/");
+
+  if (isPrivateFileApi) {
+    const sessionCookie = request.cookies.get(env.TAKMIR_SESSION_COOKIE_NAME);
+    if (!sessionCookie?.value) {
+      const unauthorizedResponse = NextResponse.json(
+        {
+          success: false,
+          message:
+            "Sesi autentikasi diperlukan untuk mengakses dokumen privat.",
+          error: {
+            code: "ERR_UNAUTHORIZED",
+          },
+          meta: {
+            requestId,
+          },
+        },
+        { status: 401 },
+      );
+      unauthorizedResponse.headers.set(REQUEST_ID_HEADER, requestId);
+      unauthorizedResponse.headers.set("Cache-Control", "private, no-store");
+      return unauthorizedResponse;
+    }
+  }
+
   const isProtectedDashboard =
     pathname === PROTECTED_ROUTES.DASHBOARD ||
     pathname.startsWith(`${PROTECTED_ROUTES.DASHBOARD}/`);
@@ -102,11 +128,15 @@ export function proxy(request: NextRequest): NextResponse {
     },
   });
   response.headers.set(REQUEST_ID_HEADER, requestId);
+  if (isPrivateFileApi) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
   return response;
 }
 
 export const config = {
   matcher: [
+    "/api/files/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
