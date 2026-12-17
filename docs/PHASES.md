@@ -15,10 +15,10 @@ Lacak progres pembangunan Frontend & BFF Next.js secara bertahap. Tandai `[x]` s
 - [x] Setup `src/proxy.ts` untuk resolusi subdomain tenant & proteksi route `(protected)`.
 
 ## Fase 1: Modul `auth` & `mosques` (Onboarding, RBAC, & Dashboard Per Role)
-- [ ] Implementasi modul Hexagonal `src/modules/auth/` + Route Handlers `src/app/api/auth/*` + `_factory.ts`.
-- [ ] Implementasi halaman `src/app/(public)/` (`login`, `register`, `verify-email`, `forgot-password`, `reset-password`, `change-password`) menggunakan `shared-ui`.
-- [ ] Implementasi modul `src/modules/mosques/` & `src/modules/users/` (manajemen profil masjid & pengurus DKM).
-- [ ] Implementasi dashboard per role di `src/app/(protected)/dashboard/components/` (`SuperAdminDashboard`, `KetuaDkmDashboard`, `BendaharaDashboard`, `PengawasDashboard`).
+- [x] Implementasi modul Hexagonal `src/modules/auth/` + Route Handlers `src/app/api/auth/*` + `_factory.ts`.
+- [x] Implementasi halaman `src/app/(public)/` (`login`, `register`, `verify-email`, `forgot-password`, `reset-password`, `change-password`) menggunakan `shared-ui`.
+- [x] Implementasi modul `src/modules/mosques/` & `src/modules/users/` (manajemen profil masjid & pengurus DKM).
+- [x] Implementasi dashboard per role di `src/app/(protected)/dashboard/components/` (`SuperAdminDashboard`, `KetuaDkmDashboard`, `BendaharaDashboard`, `PengawasDashboard`).
 
 ## Fase 2: Modul `funds`, `accounts`, & `journals` (Core Keuangan ISAK 35)
 - [ ] Implementasi Value Object `Money` (integer Rupiah) dan modul `funds` & `accounts` (COA ISAK 35).
