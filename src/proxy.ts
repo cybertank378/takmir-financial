@@ -1,6 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/core/env";
-import { REQUEST_ID_HEADER, TENANT_SLUG_HEADER } from "@/libs/constants/app";
+import {
+  REQUEST_ID_HEADER,
+  TENANT_DOMAIN_HEADER,
+  TENANT_SLUG_HEADER,
+} from "@/libs/constants/app";
+import { RESERVED_SLUGS } from "@/modules/mosques/domain/value-objects/MosqueSlug";
 import {
   PROTECTED_ROUTES,
   PUBLIC_API_PREFIXES,
@@ -8,7 +13,33 @@ import {
   PUBLIC_ROUTES,
 } from "@/shared/constants/routes";
 
-const EXCLUDED_SUBDOMAINS = new Set(["takmirdigital", "api", "www"]);
+function extractHostname(hostHeader: string | null): string {
+  if (!hostHeader) {
+    return "";
+  }
+  return hostHeader.split(":")[0]?.trim().toLowerCase() ?? "";
+}
+
+export function resolveTenantDomainFromHost(
+  hostHeader: string | null,
+): string | undefined {
+  const hostname = extractHostname(hostHeader);
+  if (
+    !hostname ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname.endsWith(".localhost")
+  ) {
+    return undefined;
+  }
+
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN.toLowerCase();
+  if (hostname === baseDomain || hostname.endsWith(`.${baseDomain}`)) {
+    return undefined;
+  }
+
+  return hostname;
+}
 
 export function resolveTenantSlugFromHost(
   hostHeader: string | null,
@@ -17,7 +48,7 @@ export function resolveTenantSlugFromHost(
     return env.NEXT_PUBLIC_DEV_TENANT_SLUG;
   }
 
-  const hostname = hostHeader.split(":")[0]?.trim().toLowerCase() ?? "";
+  const hostname = extractHostname(hostHeader);
   if (!hostname || hostname === "localhost" || hostname === "127.0.0.1") {
     return env.NEXT_PUBLIC_DEV_TENANT_SLUG;
   }
@@ -31,7 +62,7 @@ export function resolveTenantSlugFromHost(
     const candidate = hostname.slice(0, -(baseDomain.length + 1));
     if (
       candidate &&
-      !EXCLUDED_SUBDOMAINS.has(candidate) &&
+      !RESERVED_SLUGS.has(candidate) &&
       !candidate.includes(".")
     ) {
       return candidate;
@@ -42,12 +73,14 @@ export function resolveTenantSlugFromHost(
   // Fallback for local subdomain testing like <slug>.localhost
   if (hostname.endsWith(".localhost")) {
     const candidate = hostname.slice(0, -".localhost".length);
-    if (candidate && !EXCLUDED_SUBDOMAINS.has(candidate)) {
+    if (candidate && !RESERVED_SLUGS.has(candidate)) {
       return candidate;
     }
+    return undefined;
   }
 
-  return env.NEXT_PUBLIC_DEV_TENANT_SLUG;
+  // Custom domain host — resolved via x-tenant-domain instead of x-tenant-slug
+  return undefined;
 }
 
 export function isPublicPath(pathname: string): boolean {
@@ -76,9 +109,14 @@ export function proxy(request: NextRequest): NextResponse {
     `req_${crypto.randomUUID()}`;
   requestHeaders.set(REQUEST_ID_HEADER, requestId);
 
-  const tenantSlug = resolveTenantSlugFromHost(requestHeaders.get("host"));
+  const hostHeader = requestHeaders.get("host");
+  const tenantSlug = resolveTenantSlugFromHost(hostHeader);
+  const tenantDomain = resolveTenantDomainFromHost(hostHeader);
+
   if (tenantSlug) {
     requestHeaders.set(TENANT_SLUG_HEADER, tenantSlug);
+  } else if (tenantDomain) {
+    requestHeaders.set(TENANT_DOMAIN_HEADER, tenantDomain);
   }
 
   const isPrivateFileApi =

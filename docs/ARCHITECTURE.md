@@ -1,25 +1,39 @@
 # System Architecture (ARCHITECTURE.md)
 
-Dokumen ini menjadi peta navigasi resmi bagi AI Agent agar selalu menempatkan file pada folder dan layer yang tepat sesuai standar **Hexagonal Architecture + DDD + Atomic Design + PWA (Mobile & Tablet)**.
+Dokumen ini menjadi peta navigasi resmi bagi AI Agent agar selalu menempatkan file pada folder dan layer yang tepat sesuai standar **Hexagonal Architecture + DDD + Atomic Design + Multi-Tenant SaaS Role Isolation + PWA (Mobile & Tablet)**.
 
 ---
 
 ## 1. Peran Next.js BFF & Hubungan dengan Backend Golang Microservices
-Aplikasi Next.js ini berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
-- **Browser / PWA Client (`src/sections/*`, `src/modules/*/presentation/hooks/*`):** Memanggil Next.js Route Handlers di `src/app/api/*` menggunakan `src/shared/lib/api/*` (menangani CSRF, queue refresh token, abort controller, deteksi offline, dan unwrap response).
+Aplikasi Next.js (`takmir-financial`) berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
+- **Browser / PWA Client (`src/sections/*`, `src/modules/*/presentation/hooks/*`):** Memanggil Next.js Route Handlers di `src/app/api/*` menggunakan `src/shared/lib/api/*`.
 - **Next.js BFF (`src/app/api/*` -> `src/modules/*/{infrastructure,application,domain}`):**
   - Menjalankan validasi DTO (Zod), RBAC/Policy Engine (`src/security/*`), dan Context Request (`runWithRequestContext.ts`).
   - **Repository Adapter (`src/modules/<module>/infrastructure/repo/<Module>Repository.ts`):**
-    - Untuk **Core Finansial, Auth Tenant, Donasi, Laporan ISAK 35:** Berkomunikasi ke **Golang Microservices API Gateway** (melampirkan `X-Tenant-ID`, JWT, dan `Idempotency-Key`).
-    - Untuk **Master Data Wilayah, Referensi, Direktori Publik, & Metadata Lokal:** Menggunakan **Prisma ORM** (`src/libs/prisma.ts`, `PrismaTransaction.ts`).
+    - Seluruh data tenant masjid/musholla, core finansial ISAK 35, donasi, dan laporan diambil dari **Golang Microservices API Gateway (`takmir-fund`)** — bukan langsung ke `takmir-digital`.
+    - Untuk metadata lokal/file BFF & referensi statis menggunakan **Prisma ORM** (`src/libs/prisma.ts`, `PrismaTransaction.ts`).
 
 ---
 
-## 2. Struktur Folder Lengkap & Tanggung Jawab
+## 2. Pemisahan Arsitektur Workspace (Platform Scope vs Autonomous Tenant Scope)
+
+Karena sistem bersifat **Multi-Tenant SaaS** dengan **otonomi keuangan penuh per masjid/musholla**, arsitektur UI dan BFF dibagi secara tegas menjadi 2 ruang kerja (*workspace*):
+
+| Aspek | Platform Workspace (`SUPER_ADMIN`, `ADMIN_LTMNU`) | Autonomous Tenant Workspace (`OWNER`, `TREASURER`, `AUDITOR`, `STAFF`) |
+| :--- | :--- | :--- |
+| **Kepemilikan Masjid** | **Tidak memiliki masjid** (`tenantId: null`, `mosqueId: null`) | **Wajib terikat 1 masjid/musholla** (`tenantId: UUID`) |
+| **Domain Akses** | Domain utama (`ltmnukotatangerang.com` / admin host) | Subdomain masjid (`<slug>.ltmnukotatangerang.com`) atau Custom Domain terverifikasi |
+| **Akses Data Keuangan** | **DILARANG** mengakses buku besar, kas, kwitansi, atau mutasi keuangan masjid | Akses penuh sesuai RBAC internal masjid (terisolasi PostgreSQL RLS) |
+| **Menu & Route Diizinkan** | `/dashboard`, `/dashboard/mosques`, `/dashboard/billing` (`SUPER_ADMIN`), `/dashboard/monitoring` (`SUPER_ADMIN`), `/dashboard/audit-logs` (`SUPER_ADMIN`), `/dashboard/verifications` (`ADMIN_LTMNU`) | `/dashboard`, `/dashboard/journals/*`, `/dashboard/funds`, `/dashboard/accounts`, `/dashboard/donations/*`, `/dashboard/reports`, `/dashboard/users/*` (`OWNER`), `/dashboard/profile` (`OWNER`) |
+| **Route Guard (`scopeGuard.ts`)** | Memblokir akses ke seluruh route & API finansial otonom (`/api/journals/*`, `/api/funds/*`, `/api/accounts/*`, `/api/files/*`) | Memblokir akses ke seluruh route & API lintas-tenant (`/api/mosques/sync`, `/api/mosques/[id]/status`, platform monitoring) |
+
+---
+
+## 3. Struktur Folder Lengkap & Tanggung Jawab
 
 ```text
 ├── certificates/                  # Sertifikat SSL lokal (diperlukan untuk uji PWA HTTPS lokal)
-├── docs/                          # Dokumentasi proyek (PRD, ARCHITECTURE, RULES, dll.)
+├── docs/                          # Dokumentasi proyek (PRD, ARCHITECTURE, DESIGN, RULES, dll.)
 ├── public/
 │   ├── icons/                     # Ikon PWA (192x192, 512x512, maskable, apple-touch-icon)
 │   └── sw.js                      # Service Worker PWA (app shell cache & offline fallback)
@@ -28,60 +42,53 @@ Aplikasi Next.js ini berperan sebagai **Frontend + Backend-for-Frontend (BFF)**:
 │   ├── app/                       # Delivery Layer (Next.js App Router)
 │   │   ├── manifest.ts            # Dynamic Web App Manifest (PWA metadata & theme_color)
 │   │   ├── offline/page.tsx       # Halaman fallback saat perangkat offline
-│   │   ├── (protected)/dashboard/ # Halaman terproteksi + dashboard per role
-│   │   ├── (public)/              # Auth pages (login, register, verify, reset)
+│   │   ├── (protected)/dashboard/ # Halaman terproteksi + Role Dashboard Switcher
+│   │   │   └── components/        # SuperAdminDashboard, AdminLtmnuDashboard, KetuaDkmDashboard, BendaharaDashboard, PengawasDashboard, StaffDashboard
+│   │   ├── (public)/              # Auth pages (login, register, verify, reset) & donasi publik
 │   │   └── api/                   # BFF Route Handlers (WAJIB tipis via _factory.ts)
 │   ├── core/                      # Fondasi Clean/Hexagonal (BaseEntity, Result, Errors, Utils)
 │   ├── libs/                      # Integrasi pihak ketiga (prisma, requestContext, DateUtils, serverLog)
 │   ├── modules/<module>/          # Feature Modules (Hexagonal DDD)
-│   │   ├── domain/                # Pure TS: entities, value-objects, dto, interfaces, mappers, policies, builders, types
-│   │   ├── application/           # services/ & usecases/ (Create, Update, Delete, Restore, GetById, Paginate)
+│   │   ├── domain/                # Pure TS: entities, value-objects, dto, interfaces, mappers, policies
+│   │   ├── application/           # services/ & usecases/
 │   │   ├── infrastructure/        # http/Controller, repo/Repository, validators/Zod
 │   │   └── presentation/          # hooks/use<Module>Api.ts
 │   ├── sections/<module>/         # Feature UI (Atomic Design — WAJIB pakai shared-ui!)
-│   │   ├── atoms/                 # Unit terkecil spesifik modul (Field, HeroCard)
-│   │   ├── molecules/             # Gabungan atoms (FormView, TableView, DetailCard, HeroView)
-│   │   ├── organisms/             # Orkestrasi state & view (CreateView, EditView, DetailView, View)
-│   │   └── pages/                 # Entrypoint halaman (*Section.tsx) yang dipanggil oleh src/app/
-│   ├── security/                  # RBAC, policyEngine, fieldGuard, scopeGuard, auditLogger, sidebar menu
+│   ├── security/                  # RBAC, policyEngine, fieldGuard, scopeGuard, auditLogger, sidebar menu per role
 │   ├── shared/                    # Client utilities, routes constants, PWA helpers, & HTTP client
 │   │   ├── lib/api/               # apiRequest, apiRefresh, apiCsrf, apiQueue, createApiExecutor
 │   │   └── lib/pwa/               # registerServiceWorker.ts, usePwaInstall.ts, useNetworkStatus.ts
 │   ├── shared-ui/                 # Design System Primitives (SATU-SATUNYA sumber komponen UI dasar)
-│   │   ├── components/            # Button, Card, Modal, Table, TextField, Form/*, Grid/*, PwaInstallBanner, OfflineIndicator
+│   │   ├── components/            # Button, Card, Modal, Table, TextField, CurrencyField, TrendAreaChart, Form/*, Grid/*, PwaInstallBanner, OfflineIndicator
 │   │   └── layout/                # AppLayout, AppSidebar, AppTopbar, AppMobileBottomNav, RecursiveSidebarItem
 │   ├── styles/globals.css
-│   └── proxy.ts                   # Next.js Request Proxy (Subdomain/Tenant resolver & Auth guard)
+│   └── proxy.ts                   # Next.js Request Proxy (Subdomain/Custom Domain resolver & Auth guard)
 ```
 
 ---
 
-## 3. Arsitektur PWA (Mobile & Tablet)
-1. **Web App Manifest (`src/app/manifest.ts`):**
-   - `display: "standalone"`, `orientation: "any"` (mendukung portrait di Mobile dan portrait/landscape di Tablet), `theme_color: "#059669"`, `background_color: "#F8FAFC"`.
-   - Menyediakan ikon standar (`192x192`, `512x512`) dan `purpose: "maskable"` untuk Android serta `apple-touch-icon` di `src/app/layout.tsx` untuk iOS/iPadOS.
+## 4. Arsitektur PWA (Mobile & Tablet)
+1. **Web App Manifest (`src/app/manifest.ts`):** `display: "standalone"`, `orientation: "any"`, `theme_color: "#059669"`, `background_color: "#F8FAFC"`.
 2. **Strategi Caching Service Worker (`public/sw.js`):**
-   - **Aset Statis (`/_next/static/*`, font, ikon):** *Cache-First* / *Stale-While-Revalidate* agar startup aplikasi di Mobile & Tablet terasa instan.
-   - **Navigasi Halaman:** *Network-First* dengan fallback ke `/offline` jika jaringan terputus.
-   - **API Finansial, Auth, & File Privat (`/api/auth/*`, `/api/journals/*`, `/api/files/*`, `/api/users/*`):** **WAJIB `Network-Only`** (DILARANG di-cache di Service Worker) demi mencegah kebocoran data lintas-tenant di perangkat bersama dan menjamin akurasi saldo real-time.
-3. **Lifecycle & UX Client (`src/shared/lib/pwa/`):**
-   - `useNetworkStatus.ts`: memantau `navigator.onLine` untuk menampilkan `OfflineIndicator` dan menonaktifkan tombol submit transaksi saat offline.
-   - `usePwaInstall.ts`: menangkap event `beforeinstallprompt` (Android/Chrome/Edge) serta mendeteksi iOS/iPadOS Safari untuk menampilkan panduan instalasi ringkas pada `PwaInstallBanner`.
+   - **Aset Statis (`/_next/static/*`, font, ikon):** *Cache-First* / *Stale-While-Revalidate*.
+   - **Navigasi Halaman:** *Network-First* dengan fallback ke `/offline`.
+   - **API Finansial, Auth, & File Privat (`/api/auth/*`, `/api/journals/*`, `/api/files/*`, `/api/users/*`):** **WAJIB `Network-Only`** (DILARANG di-cache di Service Worker).
+3. **Lifecycle & UX Client (`src/shared/lib/pwa/`):** `registerServiceWorker.ts`, `useNetworkStatus.ts`, dan `usePwaInstall.ts`.
 
 ---
 
-## 4. Alur Eksekusi Request (End-to-End)
+## 5. Alur Eksekusi Request (End-to-End)
 
 ### A. Alur API BFF (Server-Side)
-1. `src/proxy.ts` mengekstrak subdomain tenant & memvalidasi sesi dasar.
+1. `src/proxy.ts` mengekstrak `x-tenant-slug` (subdomain `*.ltmnukotatangerang.com`) atau `x-tenant-domain` (custom domain) & memvalidasi sesi dasar.
 2. `src/app/api/<module>/route.ts` memanggil `runWithRequestContext` dan merakit controller via `_factory.ts`.
-3. `<Module>Controller` (extends `BaseController`) memvalidasi input menggunakan `<module>.validator.ts` (Zod).
-4. Controller memanggil `<Module>Service` atau `<Action><Module>UseCase` (extends `BaseUseCase`).
-5. UseCase mengevaluasi `<Module>AuthorizationPolicy` (via `policyEngine.ts` & `validateAuthorization.ts`), membangun Entity/Value Object di `domain/`, lalu memanggil `<Module>Repository`.
-6. Hasil berupa `Result<T>` dikonversi ke HTTP Response standar oleh `HttpResultHandler.ts` (`BaseApiResponseDTO`).
+3. `<Module>Controller` memvalidasi input menggunakan Zod.
+4. UseCase mengevaluasi `<Module>AuthorizationPolicy` + `scopeGuard.ts`:
+   - Memastikan role non-masjid (`SUPER_ADMIN`, `ADMIN_LTMNU`) tidak dapat menyentuh endpoint finansial otonom masjid.
+   - Memastikan role masjid (`OWNER`, `TREASURER`, `AUDITOR`, `STAFF`) hanya mengakses data `tenantId` miliknya sendiri.
+5. Hasil berupa `Result<T>` dikonversi ke HTTP Response standar oleh `HttpResultHandler.ts`.
 
 ### B. Alur UI (Client-Side)
-1. `src/app/(protected)/dashboard/<module>/page.tsx` hanya merender `<Module>Section` dari `src/sections/<module>/pages/`.
-2. `Section` / `Organism` memanggil hook `src/modules/<module>/presentation/hooks/use<Module>Api.ts`.
-3. Hook memanggil `/api/<module>` melalui `createApiExecutor.ts` & `apiRequest.ts`.
-4. Seluruh elemen visual di `atoms/`, `molecules/`, dan `organisms/` dirakit dari `src/shared-ui/components/*.tsx`.
+1. `src/app/(protected)/layout.tsx` membaca sesi di server -> memetakan `getSidebarMenu(role)` dan `getMobileBottomNav(role)` agar menu selalu sesuai peruntukan role.
+2. `src/app/(protected)/dashboard/page.tsx` memilih komponen dashboard yang tepat berdasarkan `session.role` (`SuperAdminDashboard`, `AdminLtmnuDashboard`, `KetuaDkmDashboard`, `BendaharaDashboard`, `PengawasDashboard`, atau `StaffDashboard`).
+3. Jika role non-masjid mencoba mengakses URL finansial secara langsung (misal `/dashboard/journals`), guard halaman langsung mengarahkan ke `/dashboard` atau menampilkan halaman `403 Forbidden`.

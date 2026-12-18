@@ -2,10 +2,17 @@ import { Result } from "@/core/base/Result";
 import { AppError } from "@/core/errors/AppError";
 import type { AuthorizationContext } from "@/core/types/AuthorizationRule";
 import type { Permission } from "./Permissions";
-import { hasRolePermission } from "./rbacConfig";
+import {
+  hasRolePermission,
+  isPlatformRole,
+  isReadOnlyRole,
+} from "./rbacConfig";
+
+const MUTATION_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 export interface PolicyOptions {
   targetTenantId?: string;
+  httpMethod?: string;
   customCheck?: (context: AuthorizationContext) => boolean | Promise<boolean>;
 }
 
@@ -19,6 +26,19 @@ export async function evaluatePolicy(
       new AppError("Autentikasi diperlukan", {
         code: "ERR_UNAUTHORIZED",
         statusCode: 401,
+      }),
+    );
+  }
+
+  if (
+    options?.httpMethod &&
+    MUTATION_METHODS.has(options.httpMethod.toUpperCase()) &&
+    isReadOnlyRole(context.role)
+  ) {
+    return Result.fail(
+      new AppError("Peran Pengawas (AUDITOR) dilarang melakukan mutasi data", {
+        code: "ERR_FORBIDDEN_READ_ONLY_ROLE",
+        statusCode: 403,
       }),
     );
   }
@@ -46,7 +66,7 @@ export async function evaluatePolicy(
 
   if (
     options?.targetTenantId &&
-    context.role !== "SUPER_ADMIN" &&
+    !isPlatformRole(context.role) &&
     context.tenantId !== options.targetTenantId
   ) {
     return Result.fail(

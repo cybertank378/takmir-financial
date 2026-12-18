@@ -31,7 +31,7 @@ const LATEST_REPORTS = [
   },
 ] as const;
 
-export function PengawasDashboard() {
+export function PengawasDashboardView() {
   const router = useRouter();
 
   return (

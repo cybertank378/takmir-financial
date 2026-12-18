@@ -1,11 +1,26 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { UpdateMosqueProfileRequestDTO } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
-import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import type { PaginationMeta } from "@/core/types/ApiResponse";
+import type {
+  PaginateMosquesQueryDTO,
+  SetCustomDomainRequestDTO,
+  UpdateMosqueProfileRequestDTO,
+  UpdateMosqueStatusRequestDTO,
+} from "@/modules/mosques/domain/dto/MosqueRequestDTO";
+import type {
+  CustomDomainSetupResponseDTO,
+  MosqueResponseDTO,
+  SyncMosquesResponseDTO,
+} from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
 
 const mosqueApi = createApiExecutor("/api/mosques");
+
+export interface PaginatedMosquesClientResponse {
+  items: MosqueResponseDTO[];
+  pagination?: PaginationMeta;
+}
 
 export function useMosqueApi() {
   const [isLoading, setIsLoading] = useState(false);
@@ -25,6 +40,29 @@ export function useMosqueApi() {
       setIsLoading(false);
     }
   }, []);
+
+  const paginateAll = useCallback(
+    (query?: Partial<PaginateMosquesQueryDTO>) =>
+      run(async (): Promise<PaginatedMosquesClientResponse> => {
+        const params = new URLSearchParams();
+        params.set("scope", "all");
+        if (query?.page) params.set("page", String(query.page));
+        if (query?.limit) params.set("limit", String(query.limit));
+        if (query?.search) params.set("search", query.search);
+        if (query?.status && query.status !== "ALL") {
+          params.set("status", query.status);
+        }
+
+        const res = await mosqueApi.get<MosqueResponseDTO[]>(
+          `?${params.toString()}`,
+        );
+        return {
+          items: Array.isArray(res.data) ? res.data : [],
+          pagination: res.meta?.pagination,
+        };
+      }),
+    [run],
+  );
 
   const getMyProfile = useCallback(
     () =>
@@ -68,12 +106,72 @@ export function useMosqueApi() {
     [run],
   );
 
+  const updateStatus = useCallback(
+    (id: string, payload: UpdateMosqueStatusRequestDTO) =>
+      run(async () => {
+        const res = await mosqueApi.patch<
+          MosqueResponseDTO,
+          UpdateMosqueStatusRequestDTO
+        >(`/${id}/status`, payload);
+        return res.data;
+      }),
+    [run],
+  );
+
+  const syncMosques = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.post<SyncMosquesResponseDTO>("/sync", {});
+        return res.data;
+      }),
+    [run],
+  );
+
+  const setCustomDomain = useCallback(
+    (payload: SetCustomDomainRequestDTO) =>
+      run(async () => {
+        const res = await mosqueApi.put<
+          CustomDomainSetupResponseDTO,
+          SetCustomDomainRequestDTO
+        >("/custom-domain", payload);
+        return res.data;
+      }),
+    [run],
+  );
+
+  const verifyCustomDomain = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.post<MosqueResponseDTO>(
+          "/custom-domain/verify",
+          {},
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
+  const removeCustomDomain = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.delete<MosqueResponseDTO>("/custom-domain");
+        return res.data;
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
+    paginateAll,
     getMyProfile,
     updateMyProfile,
     getById,
     updateById,
+    updateStatus,
+    syncMosques,
+    setCustomDomain,
+    verifyCustomDomain,
+    removeCustomDomain,
   };
 }

@@ -35,7 +35,7 @@ const RECENT_TRANSACTIONS = [
   },
 ] as const;
 
-export function BendaharaDashboard() {
+export function BendaharaDashboardView() {
   const router = useRouter();
 
   return (

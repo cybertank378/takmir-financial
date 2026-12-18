@@ -29,10 +29,13 @@ export function LoginFormView({
     event.preventDefault();
 
     const trimmedEmail = email.trim();
+    const isValidIdentifier = trimmedEmail.includes("@")
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+      : /^[a-zA-Z0-9._-]{3,}$/.test(trimmedEmail);
     const nextEmailError = !trimmedEmail
-      ? "Email wajib diisi"
-      : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
-        ? "Format email tidak valid"
+      ? "Email atau username wajib diisi"
+      : !isValidIdentifier
+        ? "Format email atau username tidak valid"
         : undefined;
     const nextPasswordError =
       password.length < 6 ? "Password minimal 6 karakter" : undefined;
@@ -56,15 +59,15 @@ export function LoginFormView({
       >
         <FormControl>
           <TextField
-            label="Email Pengurus"
-            type="email"
+            label="Email atau Username"
+            type="text"
             placeholder="bendahara@masjid.id"
             leftIcon={Mail}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             error={emailError}
             disabled={isLoading}
-            autoComplete="email"
+            autoComplete="username"
             required
           />
         </FormControl>

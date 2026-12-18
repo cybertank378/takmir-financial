@@ -3,17 +3,72 @@ import { type Permission, Permissions } from "./Permissions";
 
 export type RbacRole =
   | "SUPER_ADMIN"
+  | "ADMIN_LTMNU"
   | "OWNER"
   | "TREASURER"
   | "AUDITOR"
   | "STAFF";
+
+export const PLATFORM_ROLES = ["SUPER_ADMIN", "ADMIN_LTMNU"] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
+
+export const TENANT_ROLES = ["OWNER", "TREASURER", "AUDITOR", "STAFF"] as const;
+export type TenantRole = (typeof TENANT_ROLES)[number];
+
+const PLATFORM_ROLE_SET: ReadonlySet<string> = new Set(PLATFORM_ROLES);
+const TENANT_ROLE_SET: ReadonlySet<string> = new Set([
+  ...TENANT_ROLES,
+  UserRole.KETUA_DKM,
+  UserRole.BENDAHARA,
+  UserRole.PENGAWAS,
+  UserRole.PENGURUS_MASJID,
+]);
+const READ_ONLY_ROLE_SET: ReadonlySet<string> = new Set([
+  "AUDITOR",
+  UserRole.PENGAWAS,
+]);
+
+export function isPlatformRole(role?: string | null): boolean {
+  if (!role) return false;
+  return PLATFORM_ROLE_SET.has(role.trim().toUpperCase());
+}
+
+export function isTenantRole(role?: string | null): boolean {
+  if (!role) return false;
+  return TENANT_ROLE_SET.has(role.trim().toUpperCase());
+}
+
+export function isReadOnlyRole(role?: string | null): boolean {
+  if (!role) return false;
+  return READ_ONLY_ROLE_SET.has(role.trim().toUpperCase());
+}
 
 export interface RoleDefinition {
   readonly label: string;
   readonly permissions: readonly Permission[];
 }
 
-const ALL_PERMISSIONS: readonly Permission[] = Object.values(Permissions);
+const SUPER_ADMIN_PLATFORM_PERMISSIONS: readonly Permission[] = [
+  Permissions.DASHBOARD_VIEW,
+  Permissions.MOSQUES_READ,
+  Permissions.MOSQUES_MANAGE,
+  Permissions.USERS_READ,
+  Permissions.USERS_MANAGE,
+  Permissions.AUDIT_READ,
+  Permissions.SETTINGS_MANAGE,
+  Permissions.PLATFORM_BILLING_MANAGE,
+  Permissions.PLATFORM_MONITORING_READ,
+  Permissions.PLATFORM_TENANTS_VERIFY,
+  Permissions.PLATFORM_ADOPTION_READ,
+];
+
+const ADMIN_LTMNU_PERMISSIONS: readonly Permission[] = [
+  Permissions.DASHBOARD_VIEW,
+  Permissions.MOSQUES_READ,
+  Permissions.MOSQUES_MANAGE,
+  Permissions.PLATFORM_TENANTS_VERIFY,
+  Permissions.PLATFORM_ADOPTION_READ,
+];
 
 const OWNER_PERMISSIONS: readonly Permission[] = [
   Permissions.DASHBOARD_VIEW,
@@ -80,7 +135,11 @@ const STAFF_PERMISSIONS: readonly Permission[] = [
 export const roleConfig: Record<string, RoleDefinition> = {
   SUPER_ADMIN: {
     label: "Super Admin",
-    permissions: ALL_PERMISSIONS,
+    permissions: SUPER_ADMIN_PLATFORM_PERMISSIONS,
+  },
+  ADMIN_LTMNU: {
+    label: "Admin LTMNU",
+    permissions: ADMIN_LTMNU_PERMISSIONS,
   },
   OWNER: {
     label: "Ketua DKM",
@@ -124,7 +183,11 @@ export function getRolePermissions(role?: string): readonly Permission[] {
   if (!role) {
     return [];
   }
-  return roleConfig[role]?.permissions ?? [];
+  return (
+    roleConfig[role]?.permissions ??
+    roleConfig[role.toUpperCase()]?.permissions ??
+    []
+  );
 }
 
 export function hasRolePermission(

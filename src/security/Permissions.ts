@@ -28,6 +28,11 @@ export const Permissions = {
 
   AUDIT_READ: "audit:read",
   SETTINGS_MANAGE: "settings:manage",
+
+  PLATFORM_BILLING_MANAGE: "platform:billing:manage",
+  PLATFORM_MONITORING_READ: "platform:monitoring:read",
+  PLATFORM_TENANTS_VERIFY: "platform:tenants:verify",
+  PLATFORM_ADOPTION_READ: "platform:adoption:read",
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];

@@ -3,11 +3,20 @@ import { Result } from "@/core/base/Result";
 import { DomainError } from "@/core/errors/DomainError";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED_SLUGS = new Set([
-  "takmirdigital",
+
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "api",
   "www",
+  "takmirdigital",
   "admin",
+  "app",
+  "auth",
+  "mail",
+  "cname",
+  "static",
+  "cdn",
+  "status",
+  "docs",
   "public",
   "dashboard",
 ]);

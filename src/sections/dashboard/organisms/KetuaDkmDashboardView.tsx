@@ -33,7 +33,7 @@ const PENDING_EXPENSES = [
   },
 ] as const;
 
-export function KetuaDkmDashboard() {
+export function KetuaDkmDashboardView() {
   const router = useRouter();
 
   return (

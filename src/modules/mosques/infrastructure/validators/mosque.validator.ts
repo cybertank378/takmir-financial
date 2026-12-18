@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+export const updateMosqueStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "SUSPENDED", "PENDING", "INACTIVE"]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const setCustomDomainSchema = z.object({
+  customDomain: z
+    .string()
+    .trim()
+    .min(4, "Custom domain minimal 4 karakter")
+    .max(253, "Custom domain maksimal 253 karakter"),
+});
+
 export const updateMosqueProfileSchema = z.object({
   name: z
     .string()

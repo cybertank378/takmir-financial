@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { Result } from "@/core/base/Result";
 import { env } from "@/core/env";
 import { AppError } from "@/core/errors/AppError";
@@ -48,9 +49,11 @@ export function parseSessionCookie(rawValue: string): SessionUser | null {
       }
       return {
         userId: parsed.userId,
-        tenantId: parsed.tenantId,
-        tenantSlug: parsed.tenantSlug,
-        role: parsed.role,
+        tenantId: parsed.tenantId || undefined,
+        tenantSlug: parsed.tenantSlug || undefined,
+        tenantStatus: parsed.tenantStatus || undefined,
+        subscriptionStatus: parsed.subscriptionStatus || undefined,
+        role: parsed.role.trim().toUpperCase(),
         email: parsed.email,
         name: parsed.name,
         accessToken: parsed.accessToken,
@@ -68,25 +71,43 @@ export function parseSessionCookie(rawValue: string): SessionUser | null {
     try {
       const claims = JSON.parse(decodeBase64Url(segments[1])) as {
         sub?: string;
+        id?: string;
         user_id?: string;
-        tenant_id?: string;
-        tenant_slug?: string;
+        userId?: string;
+        tenant_id?: string | null;
+        tenantId?: string | null;
+        mosqueId?: string | null;
+        mosque_id?: string | null;
+        tenant_slug?: string | null;
+        tenantSlug?: string | null;
+        tenant_status?: string | null;
+        tenantStatus?: string | null;
+        subscription_status?: string | null;
+        subscriptionStatus?: string | null;
         role?: string;
         email?: string;
         name?: string;
         exp?: number;
       };
 
-      const userId = claims.sub ?? claims.user_id;
+      const userId = claims.sub ?? claims.user_id ?? claims.userId ?? claims.id;
       if (!userId || !claims.role || isExpired(claims.exp)) {
         return null;
       }
 
       return {
         userId,
-        tenantId: claims.tenant_id,
-        tenantSlug: claims.tenant_slug,
-        role: claims.role,
+        tenantId:
+          claims.tenant_id ??
+          claims.tenantId ??
+          claims.mosqueId ??
+          claims.mosque_id ??
+          undefined,
+        tenantSlug: claims.tenant_slug ?? claims.tenantSlug ?? undefined,
+        tenantStatus: claims.tenant_status ?? claims.tenantStatus ?? undefined,
+        subscriptionStatus:
+          claims.subscription_status ?? claims.subscriptionStatus ?? undefined,
+        role: claims.role.trim().toUpperCase(),
         email: claims.email,
         name: claims.name,
         accessToken: trimmed,
@@ -102,6 +123,11 @@ export function parseSessionCookie(rawValue: string): SessionUser | null {
 
 export async function getAuthContext(): Promise<SessionUser | null> {
   try {
+    try {
+      await connection();
+    } catch {
+      // Outside Next.js request lifecycle (e.g. Vitest unit tests)
+    }
     const cookieStore = await cookies();
     const sessionCookie = cookieStore.get(env.TAKMIR_SESSION_COOKIE_NAME);
     if (!sessionCookie?.value) {

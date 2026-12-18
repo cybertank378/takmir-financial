@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { UpdateMosqueProfileRequestDTO } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
+import { CustomDomainCard } from "@/sections/mosques/molecules/CustomDomainCard";
 import { MosqueFormView } from "@/sections/mosques/molecules/MosqueFormView";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
@@ -18,7 +19,14 @@ export interface EditMosqueViewProps {
 export function EditMosqueView({
   canEditGovernance = true,
 }: EditMosqueViewProps) {
-  const { getMyProfile, updateMyProfile, isLoading } = useMosqueApi();
+  const {
+    getMyProfile,
+    updateMyProfile,
+    setCustomDomain,
+    verifyCustomDomain,
+    removeCustomDomain,
+    isLoading,
+  } = useMosqueApi();
   const [profile, setProfile] = useState<MosqueResponseDTO | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
 
@@ -81,14 +89,79 @@ export function EditMosqueView({
     );
   }
 
+  const handleSaveCustomDomain = async (domain: string) => {
+    try {
+      const setup = await setCustomDomain({ customDomain: domain });
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              customDomain: setup.customDomain,
+              customDomainStatus: setup.customDomainStatus,
+              customDomainVerifyToken: setup.customDomainVerifyToken,
+              customDomainVerifiedAt: setup.customDomainVerifiedAt,
+            }
+          : prev,
+      );
+      showSuccessToast(
+        "Custom domain tersimpan. Silakan tambahkan record CNAME & TXT pada DNS Anda.",
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Gagal menyimpan custom domain.";
+      showErrorToast(message);
+    }
+  };
+
+  const handleVerifyCustomDomain = async () => {
+    try {
+      const verified = await verifyCustomDomain();
+      setProfile(verified);
+      showSuccessToast("Custom domain berhasil diverifikasi.");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Verifikasi DNS belum berhasil. Periksa propagasi DNS Anda.";
+      showErrorToast(message);
+    }
+  };
+
+  const handleRemoveCustomDomain = async () => {
+    try {
+      const removed = await removeCustomDomain();
+      setProfile(removed);
+      showSuccessToast("Custom domain berhasil dihapus.");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Gagal menghapus custom domain.";
+      showErrorToast(message);
+    }
+  };
+
   return (
-    <Card>
-      <MosqueFormView
-        initialData={profile}
+    <div className="space-y-6">
+      <Card>
+        <MosqueFormView
+          initialData={profile}
+          isLoading={isLoading}
+          canEditGovernance={canEditGovernance}
+          onSubmit={handleSubmit}
+        />
+      </Card>
+
+      <CustomDomainCard
+        mosque={profile}
         isLoading={isLoading}
-        canEditGovernance={canEditGovernance}
-        onSubmit={handleSubmit}
+        canManage={canEditGovernance}
+        onSaveDomain={handleSaveCustomDomain}
+        onVerifyDomain={handleVerifyCustomDomain}
+        onRemoveDomain={handleRemoveCustomDomain}
       />
-    </Card>
+    </div>
   );
 }

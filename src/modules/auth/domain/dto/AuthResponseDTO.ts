@@ -17,16 +17,21 @@ export interface AuthMessageResponseDTO {
 }
 
 export interface BackendAuthPayload {
+  id?: string;
   user_id?: string;
   userId?: string;
-  tenant_id?: string;
-  tenantId?: string;
-  tenant_slug?: string;
-  tenantSlug?: string;
+  tenant_id?: string | null;
+  tenantId?: string | null;
+  mosqueId?: string | null;
+  mosque_id?: string | null;
+  tenant_slug?: string | null;
+  tenantSlug?: string | null;
   role?: string;
+  name?: string;
   full_name?: string;
   fullName?: string;
   email?: string;
+  username?: string;
   access_token?: string;
   accessToken?: string;
   refresh_token?: string;
@@ -36,9 +41,12 @@ export interface BackendAuthPayload {
   user?: {
     id?: string;
     user_id?: string;
-    tenant_id?: string;
-    tenant_slug?: string;
+    tenant_id?: string | null;
+    mosqueId?: string | null;
+    mosque_id?: string | null;
+    tenant_slug?: string | null;
     role?: string;
+    name?: string;
     full_name?: string;
     fullName?: string;
     email?: string;

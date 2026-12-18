@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { UserRole } from "@/libs/enums";
+import { AdminLtmnuDashboard } from "@/sections/dashboard/pages/AdminLtmnuDashboardSection";
+import { BendaharaDashboard } from "@/sections/dashboard/pages/BendaharaDashboardSection";
+import { KetuaDkmDashboard } from "@/sections/dashboard/pages/KetuaDkmDashboardSection";
+import { PengawasDashboard } from "@/sections/dashboard/pages/PengawasDashboardSection";
+import { StaffDashboard } from "@/sections/dashboard/pages/StaffDashboardSection";
+import { SuperAdminDashboard } from "@/sections/dashboard/pages/SuperAdminDashboardSection";
 import { getAuthContext } from "@/security/AuthContext";
 import { ROUTES } from "@/shared/constants/routes";
-import { BendaharaDashboard } from "./components/BendaharaDashboard";
-import { KetuaDkmDashboard } from "./components/KetuaDkmDashboard";
-import { PengawasDashboard } from "./components/PengawasDashboard";
-import { SuperAdminDashboard } from "./components/SuperAdminDashboard";
 
 export default async function DashboardPage() {
   const session = await getAuthContext();
@@ -14,20 +16,28 @@ export default async function DashboardPage() {
     redirect(ROUTES.LOGIN);
   }
 
-  switch (session.role) {
+  switch (session.role.toUpperCase()) {
     case "SUPER_ADMIN":
     case UserRole.SUPER_ADMIN:
       return <SuperAdminDashboard />;
 
+    case "ADMIN_LTMNU":
+    case UserRole.ADMIN_LTMNU:
+      return <AdminLtmnuDashboard />;
+
     case "OWNER":
     case UserRole.KETUA_DKM:
       return <KetuaDkmDashboard />;
+
+    case "TREASURER":
+    case UserRole.BENDAHARA:
+      return <BendaharaDashboard />;
 
     case "AUDITOR":
     case UserRole.PENGAWAS:
       return <PengawasDashboard />;
 
     default:
-      return <BendaharaDashboard />;
+      return <StaffDashboard />;
   }
 }

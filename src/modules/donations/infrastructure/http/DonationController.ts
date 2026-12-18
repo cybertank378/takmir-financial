@@ -25,6 +25,7 @@ import {
   updateCampaignStatusSchema,
 } from "@/modules/donations/infrastructure/validators/donation.validator";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertTenantAutonomousAccess } from "@/security/scopeGuard";
 
 export interface DonationUseCases {
   paginateCampaignsUseCase: PaginateCampaignsUseCase;
@@ -99,6 +100,11 @@ export class DonationController extends BaseController {
 
   public async createCampaign(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "POST");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
     const parsed = await parseRequestBody(req, createCampaignSchema);
     if (parsed.isFailure) {
       return HttpResultHandler.fromError(parsed.getError());
@@ -123,6 +129,11 @@ export class DonationController extends BaseController {
     params: Record<string, string | string[] | undefined>,
   ): Promise<Response> {
     const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "PATCH");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
     const idParam = RouteParamHelper.getUuidParam(params, "id");
     if (idParam.isFailure) {
       return HttpResultHandler.fromError(idParam.getError());
@@ -145,6 +156,11 @@ export class DonationController extends BaseController {
 
   public async paginateDonations(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "GET");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
     const parsed = parseQueryParams(req.url);
 
     const result = await this.useCases.paginateDonationsUseCase.execute({

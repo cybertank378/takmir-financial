@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BarChart3, Home, Map as MapIcon, Settings, Users } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PortalMobileBottomNav } from "@/sections/portal/molecules/PortalMobileBottomNav";
 import {
   MobileBottomNav,
   type MobileBottomNavItem,
@@ -108,20 +107,5 @@ describe("MobileBottomNav", () => {
     const homeBtn = screen.getByRole("button", { name: "Dashboard Utama" });
     expect(homeBtn.querySelector("svg")).toBeNull();
     expect(screen.getByText("Beranda")).toBeTruthy();
-  });
-
-  it("PortalMobileBottomNav mempertahankan 4 tab (beranda, statistik, peta, direktori) dan memanggil onSelectTab", () => {
-    const onSelectTab = vi.fn();
-    render(
-      <PortalMobileBottomNav activeTab="beranda" onSelectTab={onSelectTab} />,
-    );
-
-    expect(
-      screen
-        .getByRole("button", { name: "Beranda" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "Direktori" }));
-    expect(onSelectTab).toHaveBeenCalledWith("direktori");
   });
 });

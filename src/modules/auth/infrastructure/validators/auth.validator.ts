@@ -2,12 +2,15 @@ import { z } from "zod";
 
 export const TENANT_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const EMAIL_OR_USERNAME_REGEX = /^([^\s@]+@[^\s@]+\.[^\s@]+|[a-zA-Z0-9._-]+)$/;
+
 export const loginSchema = z.object({
   email: z
     .string()
     .trim()
-    .email("Format email tidak valid")
-    .max(255, "Email maksimal 255 karakter"),
+    .min(3, "Email atau username minimal 3 karakter")
+    .max(255, "Email atau username maksimal 255 karakter")
+    .regex(EMAIL_OR_USERNAME_REGEX, "Format email atau username tidak valid"),
   password: z
     .string()
     .min(6, "Password minimal 6 karakter")

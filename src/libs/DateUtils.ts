@@ -50,3 +50,12 @@ export function toJakartaDateString(input: Date | string | number): string {
 export function nowJakarta(): Date {
   return new Date();
 }
+
+export function getCurrentJakartaYear(referenceDate?: Date): number {
+  const date = referenceDate ?? new Date();
+  const yearStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: JAKARTA_TIMEZONE,
+    year: "numeric",
+  }).format(date);
+  return Number.parseInt(yearStr, 10);
+}

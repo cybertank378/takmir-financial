@@ -4,10 +4,12 @@ import {
   GET as mosqueByIdGet,
   PATCH as mosqueByIdPatch,
 } from "@/app/api/mosques/[id]/route";
+import { PATCH as mosqueStatusPatch } from "@/app/api/mosques/[id]/status/route";
 import {
   GET as mosquesGet,
   PATCH as mosquesPatch,
 } from "@/app/api/mosques/route";
+import { POST as mosquesSyncPost } from "@/app/api/mosques/sync/route";
 import { createPaginationMeta } from "@/core/base/PaginationDTO";
 import { Result } from "@/core/base/Result";
 import { ApiError } from "@/core/errors/ApiError";
@@ -15,7 +17,9 @@ import { runWithContext } from "@/libs/requestContext";
 import * as AuthContextModule from "@/security/AuthContext";
 import { GetMosqueProfileUseCase } from "./application/usecases/GetMosqueProfileUseCase";
 import { PaginateMosquesUseCase } from "./application/usecases/PaginateMosquesUseCase";
+import { SyncMosquesUseCase } from "./application/usecases/SyncMosquesUseCase";
 import { UpdateMosqueProfileUseCase } from "./application/usecases/UpdateMosqueProfileUseCase";
+import { UpdateMosqueStatusUseCase } from "./application/usecases/UpdateMosqueStatusUseCase";
 import { MosqueEntity } from "./domain/entities/MosqueEntity";
 import type { IMosqueRepository } from "./domain/interfaces/IMosqueRepository";
 import { MosqueMapper } from "./domain/mappers/MosqueMapper";
@@ -560,5 +564,247 @@ describe("Mosques Module Full Suite (Triple-A)", () => {
         )
       ).status,
     ).toBe(400);
+  });
+
+  it("memetakan field takmir-fund (mosqueName/Code/Type/Plan) dan mengeksekusi status & sync (Triple-A positif & negatif)", async () => {
+    // Arrange — Mapper dengan payload takmir-fund (Musholla)
+    const mushollaMapped = MosqueMapper.toDomain({
+      id: VALID_UUID,
+      mosque_name: "Musholla Nurul Iman",
+      mosque_code: "MSH-TNG-009",
+      mosque_type: "MUSHOLLA",
+      slug: "nurul-iman",
+      custom_domain: "kas.nuruliman.or.id",
+      custom_domain_status: "VERIFIED",
+      address: "Jl. Imam Bonjol No. 9",
+      subscription_plan: "Pro SaaS",
+      monthly_transactions: 145,
+      status: "ACTIVE",
+    });
+
+    // Assert — Mapper
+    expect(mushollaMapped.isSuccess).toBe(true);
+    const dto = MosqueMapper.toResponseDTO(mushollaMapped.getValue());
+    expect(dto.mosqueName).toBe("Musholla Nurul Iman");
+    expect(dto.mosqueCode).toBe("MSH-TNG-009");
+    expect(dto.mosqueType).toBe("MUSHOLLA");
+    expect(dto.subscriptionPlan).toBe("Pro SaaS");
+    expect(dto.monthlyTransactions).toBe(145);
+
+    // Arrange — UseCases (UpdateMosqueStatusUseCase & SyncMosquesUseCase)
+    const entity = makeMosqueEntity();
+    const repo: IMosqueRepository = {
+      ...createMockMosqueRepo(),
+      updateStatus: vi.fn().mockResolvedValue(Result.ok(entity)),
+      syncMosques: vi.fn().mockResolvedValue(
+        Result.ok({
+          syncedCount: 12,
+          createdCount: 2,
+          updatedCount: 10,
+          syncedAt: "2026-12-18T00:00:00Z",
+        }),
+      ),
+    };
+    const statusUC = new UpdateMosqueStatusUseCase(repo);
+    const syncUC = new SyncMosquesUseCase(repo);
+
+    const ownerCtx = { userId: "u1", tenantId: VALID_UUID, role: "OWNER" };
+    const adminCtx = { userId: "sa", role: "SUPER_ADMIN" };
+
+    // Act & Assert — Negatif: OWNER ditolak 403 untuk status & sync
+    expect(
+      (
+        await statusUC.execute({
+          context: ownerCtx,
+          mosqueId: VALID_UUID,
+          dto: { status: "SUSPENDED" },
+        })
+      ).getError().statusCode,
+    ).toBe(403);
+    expect(
+      (await syncUC.execute({ context: ownerCtx })).getError().statusCode,
+    ).toBe(403);
+
+    // Act & Assert — Positif: SUPER_ADMIN sukses status & sync
+    expect(
+      (
+        await statusUC.execute({
+          context: adminCtx,
+          mosqueId: VALID_UUID,
+          dto: { status: "SUSPENDED" },
+        })
+      ).isSuccess,
+    ).toBe(true);
+    const syncOk = await syncUC.execute({ context: adminCtx });
+    expect(syncOk.isSuccess).toBe(true);
+    expect(syncOk.getValue().syncedCount).toBe(12);
+
+    // Act & Assert — MosqueRepository panggilan ke /api/v1/tenants/{id}/status & /api/v1/tenants/sync
+    vi.spyOn(AuthContextModule, "getAuthContext").mockResolvedValue({
+      userId: "sa",
+      role: "SUPER_ADMIN",
+      accessToken: "jwt-sa",
+    });
+    const liveRepo = new MosqueRepository("http://127.0.0.1:2000");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            id: VALID_UUID,
+            mosque_name: "Masjid Agung Al-Ikhlas",
+            slug: "al-ikhlas",
+            status: "SUSPENDED",
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    const repoStatusRes = await liveRepo.updateStatus(VALID_UUID, {
+      status: "SUSPENDED",
+    });
+    expect(repoStatusRes.isSuccess).toBe(true);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      `http://127.0.0.1:2000/api/v1/tenants/${VALID_UUID}/status`,
+      expect.objectContaining({ method: "PATCH" }),
+    );
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: { synced_count: 5, created_count: 1, updated_count: 4 },
+        }),
+        { status: 200 },
+      ),
+    );
+    const repoSyncRes = await liveRepo.syncMosques();
+    expect(repoSyncRes.isSuccess).toBe(true);
+    expect(repoSyncRes.getValue().syncedCount).toBe(5);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      "http://127.0.0.1:2000/api/v1/tenants/sync",
+      expect.objectContaining({ method: "POST" }),
+    );
+
+    // Act & Assert — BFF Route Handlers ([id]/status & /sync)
+    expect(
+      (
+        await mosqueStatusPatch(
+          new Request("http://localhost", {
+            method: "PATCH",
+            body: JSON.stringify({ status: "SUSPENDED" }),
+          }),
+          { params: Promise.resolve({ id: "bad-uuid" }) },
+        )
+      ).status,
+    ).toBe(400);
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { synced_count: 3 } }), {
+        status: 200,
+      }),
+    );
+    expect(
+      (
+        await mosquesSyncPost(
+          new Request("http://localhost/api/mosques/sync", { method: "POST" }),
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it("memetakan response asli GET /api/v1/tenants (data.items, tenant_id, plan_code, region, total) secara akurat", async () => {
+    // Arrange — Fixture persis sesuai JSON Swagger Golang API Gateway
+    vi.spyOn(AuthContextModule, "getAuthContext").mockResolvedValue({
+      userId: "60e36512-4518-415c-81b1-94466eaa8fbc",
+      role: "SUPER_ADMIN",
+      accessToken: "jwt-superadmin",
+    });
+
+    const liveGatewayResponse = {
+      data: {
+        items: [
+          {
+            tenant_id: "4245c3ad-ec9d-4ce3-bf85-1181915cc62c",
+            slug: "ltmnu-mu-t2-367112100300002",
+            timezone: "Asia/Jakarta",
+            approval_threshold: 1000000,
+            public_transparency_enabled: true,
+            payment_gateway_config: {},
+            status: "PENDING",
+            activated_by: "60e36512-4518-415c-81b1-94466eaa8fbc",
+            mosque_name: "Mushollah Birulwalidain",
+            mosque_code: "LTMNU-MU-T2 367112100300002",
+            mosque_type: "MUSHOLLA",
+            address: "Jl. H. Djanim. No. 99",
+            region: "Karang Timur, Karang Tengah",
+            latitude: -6.228449,
+            longitude: 106.722251,
+            synced_at: "2026-12-17T17:50:58.698373Z",
+            plan_code: "FREE",
+            subscription_status: "INACTIVE",
+            created_at: "2026-12-17T17:50:58.698373Z",
+            updated_at: "2026-12-17T17:50:58.698373Z",
+          },
+        ],
+        page: 1,
+        limit: 20,
+        total: 3,
+        total_pages: 1,
+      },
+      meta: {
+        request_id: "req_01a28524-6118-7102-922f-344fec64b42b",
+      },
+      success: true,
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(liveGatewayResponse), { status: 200 }),
+      );
+    const repo = new MosqueRepository("http://127.0.0.1:2000");
+
+    // Act
+    const result = await repo.paginate({ page: 1, limit: 20 });
+
+    // Assert — Pagination & headers (Cookie takmir_session + Authorization diteruskan)
+    expect(result.isSuccess).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:2000/api/v1/tenants?page=1&limit=20",
+      expect.objectContaining({
+        method: "GET",
+        headers: expect.objectContaining({
+          Authorization: "Bearer jwt-superadmin",
+          Cookie: expect.stringContaining("jwt-superadmin"),
+        }),
+      }),
+    );
+
+    const paginated = result.getValue();
+    expect(paginated.pagination.page).toBe(1);
+    expect(paginated.pagination.limit).toBe(20);
+    expect(paginated.pagination.total).toBe(3);
+    expect(paginated.items).toHaveLength(1);
+
+    const firstItem = paginated.items[0];
+    expect(firstItem).toBeDefined();
+    if (!firstItem) return;
+    const firstDto = MosqueMapper.toResponseDTO(firstItem);
+    expect(firstDto.id).toBe("4245c3ad-ec9d-4ce3-bf85-1181915cc62c");
+    expect(firstDto.name).toBe("Mushollah Birulwalidain");
+    expect(firstDto.mosqueCode).toBe("LTMNU-MU-T2 367112100300002");
+    expect(firstDto.mosqueType).toBe("MUSHOLLA");
+    expect(firstDto.slug).toBe("ltmnu-mu-t2-367112100300002");
+    expect(firstDto.region).toBe("Karang Timur, Karang Tengah");
+    expect(firstDto.latitude).toBe(-6.228449);
+    expect(firstDto.longitude).toBe(106.722251);
+    expect(firstDto.status).toBe("PENDING");
+    expect(firstDto.planCode).toBe("FREE");
+    expect(firstDto.subscriptionStatus).toBe("INACTIVE");
+    expect(firstDto.activatedBy).toBe("60e36512-4518-415c-81b1-94466eaa8fbc");
+    expect(firstDto.syncedAt).toBe("2026-12-17T17:50:58.698373Z");
+    expect(firstDto.customDomain).toBeNull();
+    expect(firstDto.customDomainStatus).toBe("UNCONFIGURED");
   });
 });

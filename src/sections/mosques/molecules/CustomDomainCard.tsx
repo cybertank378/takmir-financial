@@ -1,0 +1,340 @@
+"use client";
+
+import { CheckCircle2, Copy, Globe, RefreshCw, Trash2 } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import Badge from "@/shared-ui/components/Badge";
+import { Button } from "@/shared-ui/components/Button";
+import { Card } from "@/shared-ui/components/Card";
+import { FormActions } from "@/shared-ui/components/Form/FormActions";
+import FormControl from "@/shared-ui/components/Form/FormControl";
+import { Modal } from "@/shared-ui/components/Modal";
+import { StatusPill } from "@/shared-ui/components/StatusPill";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/shared-ui/components/Table";
+import TextField from "@/shared-ui/components/TextField";
+import { showSuccessToast } from "@/shared-ui/components/Toast";
+
+export interface CustomDomainCardProps {
+  readonly mosque: MosqueResponseDTO;
+  readonly baseDomain?: string;
+  readonly isLoading?: boolean;
+  readonly canManage?: boolean;
+  readonly onSaveDomain: (domain: string) => Promise<void> | void;
+  readonly onVerifyDomain: () => Promise<void> | void;
+  readonly onRemoveDomain: () => Promise<void> | void;
+}
+
+const DEFAULT_BASE_DOMAIN =
+  process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com";
+
+function getDomainStatusPill(status: MosqueResponseDTO["customDomainStatus"]): {
+  label: string;
+  tone: "slate" | "amber" | "emerald" | "red";
+} {
+  switch (status) {
+    case "VERIFIED":
+      return { label: "Aktif (SSL Terverifikasi)", tone: "emerald" };
+    case "PENDING_DNS":
+      return { label: "Menunggu Verifikasi DNS", tone: "amber" };
+    case "FAILED":
+      return { label: "Verifikasi DNS Gagal", tone: "red" };
+    default:
+      return { label: "Belum Dikonfigurasi", tone: "slate" };
+  }
+}
+
+export function CustomDomainCard({
+  mosque,
+  baseDomain = DEFAULT_BASE_DOMAIN,
+  isLoading = false,
+  canManage = true,
+  onSaveDomain,
+  onVerifyDomain,
+  onRemoveDomain,
+}: CustomDomainCardProps) {
+  const [domainInput, setDomainInput] = useState(mosque.customDomain ?? "");
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+
+  const defaultSubdomainUrl = `https://${mosque.slug}.${baseDomain}`;
+  const cnameTarget = `cname.${baseDomain}`;
+  const statusPill = getDomainStatusPill(mosque.customDomainStatus);
+  const activeDomain = mosque.customDomain ?? "";
+
+  const copyToClipboard = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      showSuccessToast(`${label} berhasil disalin.`);
+    } catch {
+      showSuccessToast(`${label}: ${value}`);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const cleaned = domainInput.trim().toLowerCase();
+    if (!cleaned) return;
+    await onSaveDomain(cleaned);
+  };
+
+  const handleConfirmRemove = async () => {
+    await onRemoveDomain();
+    setDomainInput("");
+    setConfirmRemoveOpen(false);
+  };
+
+  return (
+    <>
+      <Card
+        title="Subdomain & Custom Domain Masjid"
+        subtitle="Kelola alamat portal transparansi masjid Anda melalui subdomain default atau domain resmi milik masjid."
+        headerAction={
+          <StatusPill label={statusPill.label} tone={statusPill.tone} />
+        }
+      >
+        <div className="space-y-6">
+          {/* Default MVP Subdomain */}
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold tracking-wide text-[#065F46] uppercase">
+                  Subdomain Default Masjid (MVP)
+                </p>
+                <p className="truncate font-mono text-sm font-semibold text-slate-900">
+                  {defaultSubdomainUrl}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<Copy className="h-4 w-4" />}
+                onClick={() =>
+                  void copyToClipboard(defaultSubdomainUrl, "Tautan subdomain")
+                }
+                className="min-h-11 w-full sm:w-auto"
+              >
+                Salin Tautan
+              </Button>
+            </div>
+          </div>
+
+          {/* Verified State */}
+          {mosque.customDomainStatus === "VERIFIED" && activeDomain ? (
+            <div className="space-y-4 rounded-xl border border-emerald-200 bg-white p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-[#059669]" />
+                    <span className="font-mono text-base font-bold text-slate-900">
+                      {activeDomain}
+                    </span>
+                    <Badge color="success" variant="soft">
+                      Aktif (SSL Terverifikasi)
+                    </Badge>
+                  </div>
+                  {mosque.customDomainVerifiedAt && (
+                    <p className="text-xs text-slate-500">
+                      Terverifikasi pada {mosque.customDomainVerifiedAt}
+                    </p>
+                  )}
+                </div>
+
+                {canManage && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    loading={isLoading}
+                    leftIcon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => setConfirmRemoveOpen(true)}
+                    className="min-h-11 w-full sm:w-auto"
+                  >
+                    Hapus Custom Domain
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* Input Form for Setting Custom Domain */
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <FormControl>
+                <TextField
+                  label="Custom Domain (Opsional)"
+                  placeholder="keuangan.masjidalikhlas.or.id"
+                  helperText={`Masukkan FQDN tanpa http:// atau https:// dan bukan subdomain *.${baseDomain}.`}
+                  leftIcon={Globe}
+                  value={domainInput}
+                  onChange={(e) => setDomainInput(e.target.value)}
+                  disabled={isLoading || !canManage}
+                />
+              </FormControl>
+
+              {canManage && (
+                <FormActions align="right" className="border-t-0 pt-0">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={isLoading}
+                    disabled={!domainInput.trim()}
+                    className="min-h-11 w-full sm:w-auto"
+                  >
+                    Simpan Custom Domain
+                  </Button>
+                </FormActions>
+              )}
+            </form>
+          )}
+
+          {/* Pending DNS Verification Instructions */}
+          {(mosque.customDomainStatus === "PENDING_DNS" ||
+            mosque.customDomainStatus === "FAILED") &&
+            activeDomain && (
+              <div className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Instruksi Konfigurasi DNS
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Tambahkan dua record DNS berikut pada penyedia domain Anda
+                    (Cloudflare, Niagahoster, Rumahweb, dll.), lalu klik tombol
+                    verifikasi.
+                  </p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeaderCell>Type</TableHeaderCell>
+                        <TableHeaderCell>Host / Name</TableHeaderCell>
+                        <TableHeaderCell>Value / Target</TableHeaderCell>
+                        <TableHeaderCell className="text-right">
+                          Salin
+                        </TableHeaderCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell>
+                          <Badge color="info" variant="soft">
+                            CNAME
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {activeDomain}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-semibold text-slate-900">
+                          {cnameTarget}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Copy className="h-3.5 w-3.5" />}
+                            onClick={() =>
+                              void copyToClipboard(cnameTarget, "Target CNAME")
+                            }
+                            className="min-h-11"
+                          >
+                            Salin
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell>
+                          <Badge color="warning" variant="soft">
+                            TXT
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          _masjidfin-verify.{activeDomain}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-semibold text-slate-900">
+                          {mosque.customDomainVerifyToken ??
+                            "masjidfin-verify-pending"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Copy className="h-3.5 w-3.5" />}
+                            onClick={() =>
+                              void copyToClipboard(
+                                mosque.customDomainVerifyToken ?? "",
+                                "Token TXT",
+                              )
+                            }
+                            className="min-h-11"
+                          >
+                            Salin
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {canManage && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={isLoading}
+                      leftIcon={<RefreshCw className="h-4 w-4" />}
+                      onClick={() => void onVerifyDomain()}
+                      className="min-h-11 w-full sm:w-auto"
+                    >
+                      Verifikasi DNS Sekarang
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isLoading}
+                      onClick={() => setConfirmRemoveOpen(true)}
+                      className="min-h-11 w-full sm:w-auto"
+                    >
+                      Batalkan Domain
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+        </div>
+      </Card>
+
+      <Modal
+        open={confirmRemoveOpen}
+        onClose={() => setConfirmRemoveOpen(false)}
+        onSubmit={() => void handleConfirmRemove()}
+        title="Hapus Custom Domain"
+        subtitle="Portal masjid akan tetap dapat diakses melalui subdomain default."
+        submitText="Ya, Hapus Custom Domain"
+        cancelText="Batal"
+        submitColor="error"
+        submitLoading={isLoading}
+        size="sm"
+      >
+        <p className="text-sm text-slate-700">
+          Apakah Anda yakin ingin melepas custom domain{" "}
+          <span className="font-mono font-semibold text-slate-900">
+            {activeDomain}
+          </span>
+          ? Alamat default{" "}
+          <span className="font-mono font-semibold text-[#065F46]">
+            {defaultSubdomainUrl}
+          </span>{" "}
+          tetap aktif.
+        </p>
+      </Modal>
+    </>
+  );
+}

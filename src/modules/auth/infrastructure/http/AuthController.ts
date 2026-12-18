@@ -51,21 +51,25 @@ function readCookieValue(req: Request, cookieName: string): string | undefined {
   return undefined;
 }
 
+function isRawJwt(token?: string): boolean {
+  return Boolean(token && token.split(".").length === 3);
+}
+
 function attachSessionCookie(
   response: NextResponse,
   session: AuthSession,
 ): NextResponse {
-  response.cookies.set(
-    env.TAKMIR_SESSION_COOKIE_NAME,
-    AuthMapper.toCookiePayload(session),
-    {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: env.NODE_ENV === "production",
-      path: "/",
-      maxAge: SESSION_MAX_AGE_SECONDS,
-    },
-  );
+  const cookieValue = isRawJwt(session.accessToken)
+    ? session.accessToken
+    : AuthMapper.toCookiePayload(session);
+
+  response.cookies.set(env.TAKMIR_SESSION_COOKIE_NAME, cookieValue, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
   return response;
 }
 

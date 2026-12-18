@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { UserRole } from "@/libs/enums";
 import AppLayout from "@/shared-ui/layout/AppLayout";
 
 const pushMock = vi.fn();
@@ -8,7 +9,7 @@ const refreshMock = vi.fn();
 const logoutMock = vi.fn().mockResolvedValue({ ok: true, data: {} });
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard/facilities",
+  usePathname: () => "/dashboard/journals",
   useRouter: () => ({ push: pushMock, refresh: refreshMock }),
 }));
 
@@ -24,46 +25,47 @@ afterEach(() => {
 });
 
 describe("AppLayout (AppSidebar + AppTopbar)", () => {
-  it("renders mosque navigation links for PENGURUS_MASJID and dynamic topbar title", () => {
-    const layoutProps = {
-      role: "PENGURUS_MASJID" as const,
-      hasMosque: true,
-      user: { id: "u-1", name: "Ahmad Fauzi", email: "ahmad@masjid.or.id" },
-    };
+  it("renders autonomous mosque navigation links for OWNER and dynamic topbar title", () => {
     render(
-      <AppLayout {...layoutProps}>
+      <AppLayout
+        role={UserRole.KETUA_DKM}
+        hasMosque
+        tenantName="Masjid Agung Al-Ikhlas"
+        tenantSlug="al-ikhlas"
+        user={{ id: "u-1", name: "Ahmad Fauzi", email: "ahmad@masjid.or.id" }}
+      >
         <div>Konten Utama</div>
       </AppLayout>,
     );
 
-    expect(screen.getByText("Data Fasilitas & Pengajuan LTMNU")).toBeTruthy();
+    expect(
+      screen.getAllByText("Transaksi & Jurnal").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Dana Masjid")).toBeTruthy();
     expect(screen.getByText("Profil Masjid")).toBeTruthy();
-    expect(screen.getByText("Data Takmir")).toBeTruthy();
-    expect(screen.getByText("Data Fasilitas")).toBeTruthy();
-    expect(screen.getByText("Data Kegiatan")).toBeTruthy();
-    expect(screen.queryByText("Manajemen Akun")).toBeNull();
     expect(screen.getByText("Konten Utama")).toBeTruthy();
   });
 
-  it("renders Super Admin authority links and toggles sidebar collapse", () => {
-    const layoutProps = {
-      role: "SUPER_ADMIN" as const,
-      hasMosque: false,
-      user: { id: "u-2", name: "Super Admin", email: "super@ltmnu.or.id" },
-    };
+  it("renders Super Admin platform links without mosque finance menus and toggles sidebar collapse", () => {
     render(
-      <AppLayout {...layoutProps}>
+      <AppLayout
+        role={UserRole.SUPER_ADMIN}
+        hasMosque={false}
+        user={{ id: "u-2", name: "Super Admin", email: "super@ltmnu.or.id" }}
+      >
         <div>Panel Admin</div>
       </AppLayout>,
     );
 
-    expect(screen.getByText("Persetujuan Verifikasi")).toBeTruthy();
-    expect(screen.getByText("Kelola Pengguna")).toBeTruthy();
+    expect(screen.getByText("Dashboard Platform")).toBeTruthy();
+    expect(screen.getByText("Manajemen Masjid & Musholla")).toBeTruthy();
+    expect(screen.getByText("Langganan & Billing")).toBeTruthy();
+    expect(screen.getByText("Monitoring Sistem")).toBeTruthy();
+    expect(screen.getByText("Audit Log Global")).toBeTruthy();
+    expect(screen.queryByText("Dana Masjid")).toBeNull();
 
-    const collapseBtn = screen.getByRole("button", { name: "Ringkas Sidebar" });
+    const collapseBtn = screen.getByLabelText("Ciutkan sidebar");
     fireEvent.click(collapseBtn);
-    expect(
-      screen.getByRole("button", { name: "Perluas Sidebar" }),
-    ).toBeTruthy();
+    expect(screen.getByLabelText("Perluas sidebar")).toBeTruthy();
   });
 });
