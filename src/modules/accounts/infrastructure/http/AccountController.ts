@@ -10,6 +10,7 @@ import type { PaginateAccountsUseCase } from "@/modules/accounts/application/use
 import type { AccountType } from "@/modules/accounts/domain/entities/AccountEntity";
 import { createAccountSchema } from "@/modules/accounts/infrastructure/validators/account.validator";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertTenantAutonomousAccess } from "@/security/scopeGuard";
 
 export interface AccountUseCases {
   paginateAccountsUseCase: PaginateAccountsUseCase;
@@ -25,6 +26,10 @@ export class AccountController extends BaseController {
 
   public async paginate(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = parseQueryParams(req.url);
 
     const fundId = parsed.filters.fundId;

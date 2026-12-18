@@ -9,6 +9,7 @@ import type {
   JournalTransactionType,
 } from "@/modules/journals/domain/dto/JournalRequestDTO";
 import { FundRestrictionBadge } from "@/sections/journals/atoms/FundRestrictionBadge";
+import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import CurrencyField from "@/shared-ui/components/CurrencyField";
@@ -84,6 +85,7 @@ export function JournalFormView({
   onSubmit,
   onCancel,
 }: JournalFormViewProps) {
+  const { isOnline } = useNetworkStatus();
   const [transactionType, setTransactionType] =
     useState<JournalTransactionType>(initialType);
   const [transactionDate, setTransactionDate] = useState<string>(
@@ -352,10 +354,11 @@ export function JournalFormView({
             variant="filled"
             color="primary"
             loading={isSubmitting}
+            disabled={!isOnline || isSubmitting}
             leftIcon={<Save className="h-4 w-4" />}
             className="min-h-11 w-full sm:w-auto"
           >
-            Simpan Transaksi
+            {isOnline ? "Simpan Transaksi" : "Offline — Tidak Dapat Menyimpan"}
           </Button>
         </FormActions>
       </form>

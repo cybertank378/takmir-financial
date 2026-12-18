@@ -17,6 +17,7 @@ import {
   reverseJournalSchema,
 } from "@/modules/journals/infrastructure/validators/journal.validator";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertTenantAutonomousAccess } from "@/security/scopeGuard";
 
 export interface JournalUseCases {
   paginateJournalsUseCase: PaginateJournalsUseCase;
@@ -34,6 +35,10 @@ export class JournalController extends BaseController {
 
   public async paginate(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = parseQueryParams(req.url);
 
     const result = await this.useCases.paginateJournalsUseCase.execute({
@@ -62,10 +67,14 @@ export class JournalController extends BaseController {
   }
 
   public async getById(
-    _req: Request,
+    req: Request,
     params: Record<string, string | string[] | undefined>,
   ): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const idParam = RouteParamHelper.getUuidParam(params, "id");
     if (idParam.isFailure) {
       return HttpResultHandler.fromError(idParam.getError());
@@ -82,6 +91,10 @@ export class JournalController extends BaseController {
 
   public async create(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = await parseRequestBody(req, createJournalSchema);
     if (parsed.isFailure) {
       return HttpResultHandler.fromError(parsed.getError());
@@ -102,10 +115,14 @@ export class JournalController extends BaseController {
   }
 
   public async approve(
-    _req: Request,
+    req: Request,
     params: Record<string, string | string[] | undefined>,
   ): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const idParam = RouteParamHelper.getUuidParam(params, "id");
     if (idParam.isFailure) {
       return HttpResultHandler.fromError(idParam.getError());
@@ -125,6 +142,10 @@ export class JournalController extends BaseController {
     params: Record<string, string | string[] | undefined>,
   ): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const idParam = RouteParamHelper.getUuidParam(params, "id");
     if (idParam.isFailure) {
       return HttpResultHandler.fromError(idParam.getError());
@@ -152,6 +173,10 @@ export class JournalController extends BaseController {
 
   public async closeFiscalPeriod(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = await parseRequestBody(req, closeFiscalPeriodSchema);
     if (parsed.isFailure) {
       return HttpResultHandler.fromError(parsed.getError());

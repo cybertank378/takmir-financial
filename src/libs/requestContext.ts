@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export interface RequestContextData {
   requestId: string;
   tenantSlug?: string;
+  tenantDomain?: string;
   tenantId?: string;
   userId?: string;
   role?: string;

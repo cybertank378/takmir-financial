@@ -7,6 +7,7 @@ import type { GetFundSummaryUseCase } from "@/modules/funds/application/usecases
 import type { PaginateFundsUseCase } from "@/modules/funds/application/usecases/PaginateFundsUseCase";
 import type { FundRestrictionType } from "@/modules/funds/domain/entities/FundEntity";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertTenantAutonomousAccess } from "@/security/scopeGuard";
 
 export interface FundUseCases {
   paginateFundsUseCase: PaginateFundsUseCase;
@@ -21,6 +22,10 @@ export class FundController extends BaseController {
 
   public async paginate(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = parseQueryParams(req.url);
 
     const restrictionType = parsed.filters.restrictionType as

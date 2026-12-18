@@ -23,13 +23,45 @@ import type { IAuthRepository } from "@/modules/auth/domain/interfaces/IAuthRepo
 import { AuthMapper } from "@/modules/auth/domain/mappers/AuthMapper";
 
 interface GatewayEnvelope<T> {
+  ok?: boolean;
   success?: boolean;
+  code?: string;
   message?: string;
   data?: T;
+  fieldErrors?: Record<string, string[]>;
   error?: {
     code?: string;
+    message?: string;
     details?: unknown;
   };
+}
+
+function extractSessionCookieToken(
+  headers: Headers | undefined,
+  cookieName: string,
+): string | undefined {
+  if (!headers) {
+    return undefined;
+  }
+  const setCookieValues =
+    typeof headers.getSetCookie === "function"
+      ? headers.getSetCookie()
+      : headers.get("set-cookie")
+        ? [headers.get("set-cookie") as string]
+        : [];
+
+  for (const raw of setCookieValues) {
+    const firstPart = raw.split(";")[0]?.trim();
+    if (!firstPart) continue;
+    const eqIndex = firstPart.indexOf("=");
+    if (eqIndex <= 0) continue;
+    const name = firstPart.slice(0, eqIndex).trim();
+    if (name === cookieName) {
+      const value = firstPart.slice(eqIndex + 1).trim();
+      return value ? decodeURIComponent(value) : undefined;
+    }
+  }
+  return undefined;
 }
 
 export class AuthRepository implements IAuthRepository {
@@ -41,9 +73,12 @@ export class AuthRepository implements IAuthRepository {
 
   private buildHeaders(
     extraHeaders?: Record<string, string>,
+    includeTenantSlug = false,
   ): Record<string, string> {
     const ctx = getRequestContext();
-    const tenantSlug = ctx?.tenantSlug ?? env.NEXT_PUBLIC_DEV_TENANT_SLUG;
+    const tenantSlug = includeTenantSlug
+      ? (ctx?.tenantSlug ?? env.NEXT_PUBLIC_DEV_TENANT_SLUG)
+      : undefined;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -58,11 +93,12 @@ export class AuthRepository implements IAuthRepository {
     path: string,
     body: unknown,
     extraHeaders?: Record<string, string>,
-  ): Promise<Result<T, AppError>> {
+    includeTenantSlug = false,
+  ): Promise<Result<{ payload: T; sessionCookieToken?: string }, AppError>> {
     try {
       const response = await fetch(`${this.baseUrl}${path}`, {
         method: "POST",
-        headers: this.buildHeaders(extraHeaders),
+        headers: this.buildHeaders(extraHeaders, includeTenantSlug),
         body: JSON.stringify(body),
       });
 
@@ -79,11 +115,14 @@ export class AuthRepository implements IAuthRepository {
       if (!response.ok) {
         return Result.fail(
           new ApiError(
-            parsed?.message || response.statusText || "Permintaan auth gagal",
+            parsed?.error?.message ||
+              parsed?.message ||
+              response.statusText ||
+              "Permintaan auth gagal",
             {
-              code: parsed?.error?.code ?? "ERR_AUTH_GATEWAY",
+              code: parsed?.error?.code ?? parsed?.code ?? "ERR_AUTH_GATEWAY",
               statusCode: response.status,
-              details: parsed?.error?.details,
+              details: parsed?.error?.details ?? parsed?.fieldErrors,
             },
           ),
         );
@@ -93,8 +132,12 @@ export class AuthRepository implements IAuthRepository {
         parsed && "data" in parsed && parsed.data !== undefined
           ? parsed.data
           : ((parsed ?? {}) as T);
+      const sessionCookieToken = extractSessionCookieToken(
+        response.headers,
+        env.TAKMIR_SESSION_COOKIE_NAME,
+      );
 
-      return Result.ok(payload);
+      return Result.ok({ payload, sessionCookieToken });
     } catch (error) {
       return Result.fail(
         new ApiError("Tidak dapat terhubung ke layanan autentikasi", {
@@ -111,15 +154,25 @@ export class AuthRepository implements IAuthRepository {
   ): Promise<Result<AuthSession, AppError>> {
     const res = await this.postGateway<BackendAuthPayload>(
       CONSTANTS_API.AUTH.LOGIN,
-      dto,
+      {
+        identifier: dto.email,
+        password: dto.password,
+      },
     );
     if (res.isFailure) {
       return Result.fail(res.getError());
     }
+    const { payload, sessionCookieToken } = res.getValue();
+    const enrichedPayload: BackendAuthPayload = {
+      ...payload,
+      ...(sessionCookieToken && !payload.accessToken && !payload.access_token
+        ? { accessToken: sessionCookieToken }
+        : {}),
+    };
     const ctx = getRequestContext();
     return Result.ok(
       AuthMapper.toDomain(
-        res.getValue(),
+        enrichedPayload,
         ctx?.tenantSlug ?? env.NEXT_PUBLIC_DEV_TENANT_SLUG ?? "",
       ),
     );
@@ -131,6 +184,7 @@ export class AuthRepository implements IAuthRepository {
     const res = await this.postGateway<BackendAuthPayload>(
       CONSTANTS_API.AUTH.REGISTER_TENANT,
       {
+        slug: dto.tenantSlug,
         mosque_name: dto.mosqueName,
         tenant_slug: dto.tenantSlug,
         full_name: dto.fullName,
@@ -143,7 +197,14 @@ export class AuthRepository implements IAuthRepository {
     if (res.isFailure) {
       return Result.fail(res.getError());
     }
-    return Result.ok(AuthMapper.toDomain(res.getValue(), dto.tenantSlug));
+    const { payload, sessionCookieToken } = res.getValue();
+    const enrichedPayload: BackendAuthPayload = {
+      ...payload,
+      ...(sessionCookieToken && !payload.accessToken && !payload.access_token
+        ? { accessToken: sessionCookieToken }
+        : {}),
+    };
+    return Result.ok(AuthMapper.toDomain(enrichedPayload, dto.tenantSlug));
   }
 
   public async refreshToken(
@@ -156,10 +217,17 @@ export class AuthRepository implements IAuthRepository {
     if (res.isFailure) {
       return Result.fail(res.getError());
     }
+    const { payload, sessionCookieToken } = res.getValue();
+    const enrichedPayload: BackendAuthPayload = {
+      ...payload,
+      ...(sessionCookieToken && !payload.accessToken && !payload.access_token
+        ? { accessToken: sessionCookieToken }
+        : {}),
+    };
     const ctx = getRequestContext();
     return Result.ok(
       AuthMapper.toDomain(
-        res.getValue(),
+        enrichedPayload,
         ctx?.tenantSlug ?? env.NEXT_PUBLIC_DEV_TENANT_SLUG ?? "",
       ),
     );
@@ -167,7 +235,10 @@ export class AuthRepository implements IAuthRepository {
 
   public async logout(dto: LogoutRequestDTO): Promise<Result<void, AppError>> {
     const extraHeaders = dto.accessToken
-      ? { Authorization: `Bearer ${dto.accessToken}` }
+      ? {
+          Authorization: `Bearer ${dto.accessToken}`,
+          Cookie: `${env.TAKMIR_SESSION_COOKIE_NAME}=${dto.accessToken}`,
+        }
       : undefined;
 
     const res = await this.postGateway<unknown>(
@@ -186,13 +257,13 @@ export class AuthRepository implements IAuthRepository {
   ): Promise<Result<AuthMessageResponseDTO, AppError>> {
     const res = await this.postGateway<{ message?: string }>(
       CONSTANTS_API.AUTH.VERIFY_EMAIL,
-      { token: dto.token },
+      { token: dto.token, otp: dto.token },
     );
     if (res.isFailure) {
       return Result.fail(res.getError());
     }
     return Result.ok({
-      message: res.getValue().message ?? "Email berhasil diverifikasi.",
+      message: res.getValue().payload.message ?? "Email berhasil diverifikasi.",
     });
   }
 
@@ -208,7 +279,7 @@ export class AuthRepository implements IAuthRepository {
     }
     return Result.ok({
       message:
-        res.getValue().message ??
+        res.getValue().payload.message ??
         "Tautan reset password telah dikirim ke email Anda.",
     });
   }
@@ -227,7 +298,8 @@ export class AuthRepository implements IAuthRepository {
       return Result.fail(res.getError());
     }
     return Result.ok({
-      message: res.getValue().message ?? "Password berhasil diperbarui.",
+      message:
+        res.getValue().payload.message ?? "Password berhasil diperbarui.",
     });
   }
 }

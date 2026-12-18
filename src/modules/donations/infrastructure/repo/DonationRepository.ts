@@ -75,7 +75,10 @@ export class DonationRepository implements IDonationRepository {
       ...(tenantSlug ? { [TENANT_SLUG_HEADER]: tenantSlug } : {}),
       ...(tenantId ? { [TENANT_ID_HEADER]: tenantId } : {}),
       ...(session?.accessToken
-        ? { Authorization: `Bearer ${session.accessToken}` }
+        ? {
+            Authorization: `Bearer ${session.accessToken}`,
+            Cookie: `${env.TAKMIR_SESSION_COOKIE_NAME}=${session.accessToken}`,
+          }
         : {}),
       ...(idempotencyKey ? { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } : {}),
     };

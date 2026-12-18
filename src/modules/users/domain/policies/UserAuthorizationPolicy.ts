@@ -4,6 +4,7 @@ import type { AuthorizationContext } from "@/core/types/AuthorizationRule";
 
 const READ_ROLES = new Set([
   "SUPER_ADMIN",
+  "ADMIN_LTMNU",
   "OWNER",
   "KETUA_DKM",
   "TREASURER",
@@ -12,7 +13,12 @@ const READ_ROLES = new Set([
   "PENGAWAS",
 ]);
 
-const MANAGE_ROLES = new Set(["OWNER", "KETUA_DKM", "SUPER_ADMIN"]);
+const MANAGE_ROLES = new Set([
+  "OWNER",
+  "KETUA_DKM",
+  "SUPER_ADMIN",
+  "ADMIN_LTMNU",
+]);
 
 export const UserAuthorizationPolicy = {
   canReadMembers(

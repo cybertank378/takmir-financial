@@ -12,6 +12,7 @@ import {
   reportPeriodQuerySchema,
 } from "@/modules/reports/infrastructure/validators/report.validator";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertTenantAutonomousAccess } from "@/security/scopeGuard";
 
 export interface ReportUseCases {
   getFridayCashReportUseCase: GetFridayCashReportUseCase;
@@ -50,6 +51,10 @@ export class ReportController extends BaseController {
 
   public async getFridayCashReport(req: Request): Promise<Response> {
     const context = await getAuthContext();
+    const guard = assertTenantAutonomousAccess(context, req.method);
+    if (guard.isFailure) {
+      return HttpResultHandler.fromError(guard.getError());
+    }
     const parsed = reportPeriodQuerySchema.safeParse(
       extractPeriodParams(req.url),
     );

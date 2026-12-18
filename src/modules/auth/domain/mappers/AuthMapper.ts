@@ -9,22 +9,35 @@ export const AuthMapper = {
     const userId =
       payload.userId ??
       payload.user_id ??
+      payload.id ??
       payload.user?.user_id ??
       payload.user?.id ??
       "";
     const tenantId =
-      payload.tenantId ?? payload.tenant_id ?? payload.user?.tenant_id ?? "";
+      payload.tenantId ??
+      payload.tenant_id ??
+      payload.mosqueId ??
+      payload.mosque_id ??
+      payload.user?.tenant_id ??
+      payload.user?.mosqueId ??
+      payload.user?.mosque_id ??
+      "";
+    const role = (payload.role ?? payload.user?.role ?? "STAFF")
+      .trim()
+      .toUpperCase();
+    const isPlatformAdmin = role === "SUPER_ADMIN" || role === "ADMIN_LTMNU";
     const tenantSlug =
       payload.tenantSlug ??
       payload.tenant_slug ??
       payload.user?.tenant_slug ??
-      fallbackTenantSlug;
-    const role = payload.role ?? payload.user?.role ?? "STAFF";
+      (isPlatformAdmin && !tenantId ? "" : fallbackTenantSlug);
     const fullName =
       payload.fullName ??
       payload.full_name ??
+      payload.name ??
       payload.user?.fullName ??
       payload.user?.full_name ??
+      payload.user?.name ??
       "";
     const email = payload.email ?? payload.user?.email ?? "";
     const accessToken = payload.accessToken ?? payload.access_token ?? "";

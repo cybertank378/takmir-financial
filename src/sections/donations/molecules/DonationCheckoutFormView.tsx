@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { MIN_DONATION_AMOUNT } from "@/modules/donations/application/usecases/CreateDonationCheckoutUseCase";
 import type { CreateDonationCheckoutRequestDTO } from "@/modules/donations/domain/dto/DonationRequestDTO";
 import type { DonationPaymentMethod } from "@/modules/donations/domain/entities/DonationEntity";
+import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import CurrencyField from "@/shared-ui/components/CurrencyField";
@@ -41,6 +42,7 @@ export function DonationCheckoutFormView({
   isSubmitting,
   onSubmit,
 }: DonationCheckoutFormViewProps) {
+  const { isOnline } = useNetworkStatus();
   const [amount, setAmount] = useState<number | null>(50_000);
   const [donorName, setDonorName] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -169,10 +171,13 @@ export function DonationCheckoutFormView({
           variant="filled"
           color="primary"
           loading={isSubmitting}
+          disabled={!isOnline || isSubmitting}
           leftIcon={<HeartHandshake className="h-4 w-4" />}
           className="min-h-11 w-full text-base font-semibold"
         >
-          Lanjutkan ke Pembayaran QRIS
+          {isOnline
+            ? "Lanjutkan ke Pembayaran QRIS"
+            : "Offline — Periksa Koneksi Anda"}
         </Button>
       </form>
     </Card>

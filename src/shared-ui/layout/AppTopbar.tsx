@@ -1,26 +1,40 @@
 "use client";
 
-import { HelpCircle, Home, LogOut, User } from "lucide-react";
+import { Bell, Building2, LogOut, Menu, Search, Shield } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { APP_ROUTES } from "@/libs/Constants";
+import { type ReactNode, useState } from "react";
 import { UserRole } from "@/libs/enums";
 import { useAuthApi } from "@/modules/auth/presentation/hooks/useAuthApi";
-import type { ProfileResponseDTO } from "@/modules/profile/domain/dto/ProfileResponseDTO";
-import { useProfileApi } from "@/modules/profile/presentation/hooks/useProfileApi";
 import type { DomainUserRole } from "@/modules/users/domain/types/UserTypes";
-import { NotificationBellDropdown } from "@/sections/notifications/organisms/NotificationBellDropdown";
-import { roleConfig } from "@/security/rbacConfig";
+import {
+  isReadOnlyRole,
+  isTenantRole,
+  roleConfig,
+} from "@/security/rbacConfig";
+import { ROUTES } from "@/shared/constants/routes";
 import Avatar from "@/shared-ui/components/Avatar";
+import Badge from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
-import SearchField from "@/shared-ui/components/SearchField";
+import { StatusPill } from "@/shared-ui/components/StatusPill";
+import TextField from "@/shared-ui/components/TextField";
 
-interface AppTopbarProps {
+const BASE_DOMAIN =
+  process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com";
+
+export interface AppTopbarProps {
   readonly role?: DomainUserRole;
   readonly username?: string;
   readonly email?: string;
+  readonly tenantName?: string | null;
+  readonly tenantSlug?: string | null;
   readonly avatarSrc?: string | null;
   readonly onMenuClick?: () => void;
+  readonly quickSearchValue?: string;
+  readonly onQuickSearchChange?: (value: string) => void;
+  readonly systemStatusLabel?: string;
+  readonly notificationCount?: number;
+  readonly onNotificationClick?: () => void;
+  readonly rightSlot?: ReactNode;
 }
 
 interface PageHeaderMeta {
@@ -28,138 +42,106 @@ interface PageHeaderMeta {
   readonly subtitle: string;
 }
 
-function resolveAvatarUrl(
-  rawAvatar?: string | null,
-  version?: string | number | Date | null,
-): string | null {
-  const trimmed = rawAvatar?.trim();
-  if (!trimmed) {
-    return null;
-  }
-
-  const versionValue =
-    version instanceof Date
-      ? version.toISOString()
-      : String(version ?? "").trim();
-  const encodedVersion = encodeURIComponent(
-    versionValue ? `${trimmed}-${versionValue}` : trimmed,
-  );
-
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) {
-    return trimmed.includes("?")
-      ? `${trimmed}&v=${encodedVersion}`
-      : `${trimmed}?v=${encodedVersion}`;
-  }
-
-  return `/api/profile/me/avatar?v=${encodedVersion}`;
-}
-
-function resolvePageHeader(pathname: string): PageHeaderMeta {
-  if (pathname === APP_ROUTES.DASHBOARD_NOTIFICATIONS) {
+function resolvePageHeader(
+  pathname: string,
+  normalizedRole: string,
+): PageHeaderMeta {
+  if (pathname.startsWith(ROUTES.VERIFICATIONS)) {
     return {
-      title: "Pusat Notifikasi",
+      title: "Verifikasi Tenant Masjid",
+      subtitle: "Pemeriksaan dan persetujuan aktivasi masjid & musholla LTMNU",
+    };
+  }
+  if (pathname.startsWith(ROUTES.ADOPTION)) {
+    return {
+      title: "Statistik Adopsi Wilayah",
+      subtitle: "Pemetaan keaktifan digitalisasi keuangan masjid per kecamatan",
+    };
+  }
+  if (pathname.startsWith(ROUTES.BILLING)) {
+    return {
+      title: "Langganan & Billing",
       subtitle:
-        "Pemantauan status pengajuan, verifikasi, publikasi, dan pengiriman WhatsApp",
+        "Manajemen paket SaaS dan status aktivasi langganan fitur keuangan tenant",
     };
   }
-
-  if (pathname === APP_ROUTES.DASHBOARD_ACCOUNT_PROFILE) {
+  if (pathname.startsWith(ROUTES.MONITORING)) {
     return {
-      title: "Profil Akun",
-      subtitle: "Kelola informasi pribadi, foto profil, dan keamanan akun Anda",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_PROFILE) {
-    return {
-      title: "Profil Masjid & Musholla",
+      title: "Monitoring Sistem",
       subtitle:
-        "Lengkapi identitas, lokasi, legalitas, dan dokumen resmi masjid",
+        "Kesehatan microservices, latensi API Gateway, dan uptime platform",
     };
   }
-
-  if (pathname === APP_ROUTES.DASHBOARD_TAKMIRS) {
+  if (pathname.startsWith(ROUTES.AUDIT_LOGS)) {
     return {
-      title: "Data Takmir & Amanah NU",
+      title: "Audit Log Global",
+      subtitle: "Jejak aktivitas lintas tenant dan keamanan sistem MasjidFin",
+    };
+  }
+  if (pathname.startsWith(ROUTES.JOURNALS)) {
+    return {
+      title: "Transaksi & Jurnal",
+      subtitle: "Pencatatan pemasukan, pengeluaran, dan pindah buku ISAK 35",
+    };
+  }
+  if (pathname.startsWith(ROUTES.FUNDS)) {
+    return {
+      title: "Dana Masjid",
+      subtitle: "Pengelolaan Dana Tidak Terikat & Dana Terikat ISAK 35",
+    };
+  }
+  if (pathname.startsWith(ROUTES.ACCOUNTS)) {
+    return {
+      title: "Bagan Akun (COA)",
       subtitle:
-        "Kelola susunan takmir masjid dan riwayat khidmah organisasi NU",
+        "Struktur akun Aset, Liabilitas, Aset Neto, Penghasilan & Beban",
+    };
+  }
+  if (pathname.startsWith(ROUTES.REPORTS)) {
+    return {
+      title: "Laporan Keuangan ISAK 35",
+      subtitle: "Laporan Kas Jumat, Posisi Keuangan, dan Aktivitas Masjid",
+    };
+  }
+  if (pathname.startsWith(ROUTES.DONATIONS)) {
+    return {
+      title: "Kampanye & Donasi QRIS",
+      subtitle: "Penggalangan dana digital dan pemantauan donasi masuk",
+    };
+  }
+  if (
+    pathname.startsWith(ROUTES.MOSQUES) ||
+    pathname.startsWith(ROUTES.PROFILE)
+  ) {
+    return {
+      title: "Manajemen Masjid & Tenant",
+      subtitle: "Konfigurasi profil, batas approval, dan transparansi publik",
+    };
+  }
+  if (pathname.startsWith(ROUTES.USERS)) {
+    return {
+      title: "Pengurus DKM & Akses",
+      subtitle: "Kelola anggota pengurus dan hak akses berbasis peran (RBAC)",
     };
   }
 
-  if (pathname === APP_ROUTES.DASHBOARD_FACILITIES) {
+  if (normalizedRole === "SUPER_ADMIN") {
     return {
-      title: "Data Fasilitas & Pengajuan LTMNU",
+      title: "Dashboard Platform MasjidFin",
       subtitle:
-        "Inventaris sarana prasarana masjid serta pengajuan QR Code dan Plang NU",
+        "Pemantauan tenant masjid, status langganan, dan kesehatan microservices",
     };
   }
-
-  if (pathname === APP_ROUTES.DASHBOARD_ACTIVITIES) {
+  if (normalizedRole === "ADMIN_LTMNU") {
     return {
-      title: "Data Kegiatan & Asesmen Masjid",
-      subtitle:
-        "Pemetaan program ibadah, dakwah, pendidikan, dan pemberdayaan umat",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_VERIFICATIONS) {
-    return {
-      title: "Verifikasi Pendaftaran & Data Masjid",
-      subtitle:
-        "Pemeriksaan kelengkapan profil dan rekomendasi verifikasi LTMNU",
-    };
-  }
-
-  if (pathname.startsWith(APP_ROUTES.DASHBOARD_MOSQUES)) {
-    return {
-      title: "Direktori & Detail Data Masjid",
-      subtitle:
-        "Pemantauan profil, riwayat versi, dan status verifikasi masjid se-Kota Tangerang",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_APPROVALS) {
-    return {
-      title: "Persetujuan Akhir Verifikasi",
-      subtitle:
-        "Otorisasi akhir status Terverifikasi bagi masjid yang direkomendasikan LTMNU",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_PUBLICATIONS) {
-    return {
-      title: "Manajemen Publikasi Portal",
-      subtitle:
-        "Pengaturan penayangan profil masjid terverifikasi pada portal publik",
-    };
-  }
-
-  if (pathname.startsWith(APP_ROUTES.DASHBOARD_PAPANISASI)) {
-    return {
-      title: "Pengajuan & Persetujuan Papanisasi",
-      subtitle:
-        "Pengajuan dan verifikasi foto posisi penempatan plang masjid LTMNU Kota Tangerang",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_USERS) {
-    return {
-      title: "Manajemen Akun Pengguna",
-      subtitle: "Kelola akun Super Admin, Admin LTMNU, dan Pengurus Masjid",
-    };
-  }
-
-  if (pathname === APP_ROUTES.DASHBOARD_HELP) {
-    return {
-      title: "Pusat Bantuan & Panduan",
-      subtitle: "Panduan penggunaan aplikasi dan alur verifikasi TakmirDigital",
+      title: "Dashboard LTMNU Kota Tangerang",
+      subtitle: "Pembinaan, direktori, dan verifikasi masjid & musholla",
     };
   }
 
   return {
-    title: "Ringkasan Eksekutif & Aktivitas TakmirDigital",
-    subtitle:
-      "Pemantauan pendataan masjid, verifikasi LTMNU, dan status kelengkapan profil",
+    title: "Dashboard MasjidFin",
+    subtitle: "Ringkasan operasional dan transparansi keuangan masjid",
   };
 }
 
@@ -167,251 +149,191 @@ export default function AppTopbar({
   role = UserRole.PENGURUS_MASJID,
   username,
   email,
+  tenantName,
+  tenantSlug,
   avatarSrc,
-  onMenuClick: _onMenuClick,
+  onMenuClick,
+  quickSearchValue,
+  onQuickSearchChange,
+  systemStatusLabel = "Sistem: Semua Layanan Normal",
+  notificationCount = 0,
+  onNotificationClick,
+  rightSlot,
 }: AppTopbarProps) {
-  const router = useRouter();
   const pathname = usePathname();
+  const router = useRouter();
   const { logout } = useAuthApi();
-  const { fetchMyProfile } = useProfileApi();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [localSearch, setLocalSearch] = useState("");
 
-  const [loading, setLoading] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-  const [searchValue, setSearchValue] = useState("");
-  const [profileData, setProfileData] = useState<ProfileResponseDTO | null>(
-    null,
-  );
-  const [avatarVersion, setAvatarVersion] = useState(0);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const normalizedRole = String(role).trim().toUpperCase();
+  const isSuperAdmin = normalizedRole === "SUPER_ADMIN";
+  const isAdminLtmnu = normalizedRole === "ADMIN_LTMNU";
+  const isTenantUser = isTenantRole(normalizedRole);
+  const isAuditor = isReadOnlyRole(normalizedRole);
 
-  const syncProfile = useCallback(async () => {
-    const nextProfile = await fetchMyProfile();
-    if (nextProfile) {
-      setProfileData(nextProfile);
-    }
-  }, [fetchMyProfile]);
+  const header = resolvePageHeader(pathname, normalizedRole);
+  const displayName = username?.trim() || email?.trim() || "Pengurus";
+  const roleLabel =
+    roleConfig[role]?.label ??
+    roleConfig[normalizedRole]?.label ??
+    String(role);
 
-  useEffect(() => {
-    void syncProfile();
-
-    const handleProfileUpdated = (event: Event) => {
-      const customEvent = event as CustomEvent<ProfileResponseDTO | undefined>;
-      if (customEvent.detail && typeof customEvent.detail === "object") {
-        setProfileData(customEvent.detail);
-        setAvatarVersion((v) => v + 1);
-        return;
-      }
-      setAvatarVersion((v) => v + 1);
-      void syncProfile();
-    };
-
-    window.addEventListener("profile:updated", handleProfileUpdated);
-    return () => {
-      window.removeEventListener("profile:updated", handleProfileUpdated);
-    };
-  }, [syncProfile]);
-
-  const headerMeta = useMemo(() => resolvePageHeader(pathname), [pathname]);
-  const displayName =
-    profileData?.name?.trim() ||
-    profileData?.username?.trim() ||
-    username ||
-    "TakmirDigital";
-  const displayEmail = profileData?.email?.trim() || email;
-
-  const resolvedProfileAvatar = useMemo(
-    () =>
-      resolveAvatarUrl(
-        profileData !== null ? profileData.avatar : avatarSrc,
-        `${profileData?.updatedAt ?? ""}-${avatarVersion}`,
-      ),
-    [profileData, avatarSrc, avatarVersion],
-  );
-
-  const normalizedAvatarSrc = resolvedProfileAvatar;
+  const resolvedSearch = quickSearchValue ?? localSearch;
 
   const handleSearchChange = (value: string) => {
-    setSearchValue(value);
-  };
-
-  const handleToggleDropdown = () => {
-    setIsOpen((prev) => !prev);
-  };
-
-  const handleNavigate = (href: string) => {
-    router.push(href);
-    setIsOpen(false);
+    if (onQuickSearchChange) {
+      onQuickSearchChange(value);
+    } else {
+      setLocalSearch(value);
+    }
   };
 
   const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
     try {
-      setLoading(true);
       await logout();
-      router.push(APP_ROUTES.LOGIN);
-      router.refresh();
     } finally {
-      setLoading(false);
+      setIsLoggingOut(false);
+      router.push(ROUTES.LOGIN);
+      router.refresh();
     }
   };
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (!dropdownRef.current?.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleEscapeKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleEscapeKey);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscapeKey);
-    };
-  }, [isOpen]);
-
   return (
-    <header className="mobile-safe-top sticky top-0 z-40 border-b border-white/20 bg-[#16734f]/85 px-4 py-3 text-white shadow-[0_8px_24px_rgba(6,77,54,0.18)] backdrop-blur-xl backdrop-saturate-150 md:border-slate-200/90 md:bg-white md:px-6 md:py-3 md:text-slate-900 md:shadow-none md:backdrop-blur-none print:hidden">
-      <div className="flex min-w-0 items-center justify-between gap-3 md:gap-4">
-        {/* LEFT SECTION: PAGE TITLE */}
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-extrabold tracking-tight text-white md:text-lg md:text-slate-900">
-              {headerMeta.title}
+    <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur-sm md:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        {onMenuClick && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Buka menu navigasi"
+            onClick={onMenuClick}
+            className="min-h-11 min-w-11 md:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+        )}
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-base font-bold text-slate-900 md:text-lg">
+              {header.title}
             </h1>
-            <p className="hidden truncate text-xs font-medium text-slate-500 md:block">
-              {headerMeta.subtitle}
+
+            {isSuperAdmin && (
+              <Badge
+                color="primary"
+                variant="soft"
+                className="hidden sm:inline-flex"
+              >
+                Platform SaaS · Super Admin
+              </Badge>
+            )}
+
+            {isAdminLtmnu && (
+              <Badge
+                color="info"
+                variant="soft"
+                className="hidden sm:inline-flex"
+              >
+                LTMNU Kota Tangerang · Admin
+              </Badge>
+            )}
+
+            {isTenantUser && isAuditor && (
+              <Badge color="warning" variant="soft">
+                Read-Only
+              </Badge>
+            )}
+          </div>
+
+          {isTenantUser && (tenantName || tenantSlug) ? (
+            <p className="hidden items-center gap-1.5 truncate text-xs text-slate-500 sm:flex">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-[#059669]" />
+              <span className="font-semibold text-slate-700">
+                {tenantName || tenantSlug}
+              </span>
+              {tenantSlug && (
+                <span className="font-mono text-[11px] text-slate-500">
+                  · {tenantSlug}.{BASE_DOMAIN}
+                </span>
+              )}
             </p>
-          </div>
+          ) : (
+            <p className="hidden truncate text-xs text-slate-500 sm:block">
+              {header.subtitle}
+            </p>
+          )}
         </div>
+      </div>
 
-        {/* RIGHT SECTION: SEARCH, BELL, AVATAR */}
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-          <div className="hidden w-56 lg:block xl:w-72">
-            <SearchField
-              variant="subtle"
-              value={searchValue}
-              onChange={handleSearchChange}
-              placeholder="Cari data masjid atau takmir..."
-              ariaLabel="Cari data masjid atau takmir"
-            />
-          </div>
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        {isSuperAdmin && (
+          <>
+            <div className="hidden w-56 xl:block">
+              <TextField
+                aria-label="Pencarian cepat global"
+                placeholder="Cari masjid, subdomain..."
+                leftIcon={Search}
+                value={resolvedSearch}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                size="sm"
+              />
+            </div>
 
-          <NotificationBellDropdown role={role} />
+            <div className="hidden lg:inline-flex">
+              <StatusPill label={systemStatusLabel} tone="emerald" />
+            </div>
 
-          {/* AVATAR DROPDOWN */}
-          <div className="relative z-50 shrink-0" ref={dropdownRef}>
             <Button
-              size="lg"
-              shape="circle"
-              iconOnly
-              variant="filled"
-              color="primary"
-              onClick={handleToggleDropdown}
-              aria-label="Menu Profil Pengguna"
-              aria-expanded={isOpen}
-              className="h-10 w-10 overflow-hidden border border-white/30 !p-0 shadow-xs transition-transform active:scale-95 hover:scale-105 md:border-emerald-700/20"
-              leftIcon={
-                <Avatar
-                  name={displayName}
-                  image={normalizedAvatarSrc}
-                  size="md"
-                  className="border-0 bg-emerald-600 text-white"
-                />
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Notifikasi sistem"
+              onClick={
+                onNotificationClick ?? (() => router.push(ROUTES.AUDIT_LOGS))
               }
-            />
+              className="relative min-h-11 min-w-11"
+            >
+              <Bell className="h-4 w-4 text-slate-600" />
+              {notificationCount > 0 && (
+                <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-amber-500" />
+              )}
+            </Button>
+          </>
+        )}
 
-            {isOpen ? (
-              <div className="absolute right-0 mt-3 w-64 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl">
-                <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
-                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
-                    <Avatar
-                      name={displayName}
-                      image={normalizedAvatarSrc}
-                      size="md"
-                      className="h-full w-full border-0 bg-emerald-600 text-white"
-                    />
-                    <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-900">
-                      {displayName}
-                    </p>
-                    {displayEmail ? (
-                      <p className="truncate text-[11px] font-medium text-slate-400">
-                        {displayEmail}
-                      </p>
-                    ) : null}
-                    <p className="truncate text-[11px] font-semibold text-emerald-700">
-                      {roleConfig[role].label}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-0.5 p-1.5">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    color="secondary"
-                    fullWidth
-                    leftIcon={Home}
-                    onClick={() => handleNavigate(APP_ROUTES.DASHBOARD)}
-                    className="min-h-10 justify-start px-3 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
-                  >
-                    Dashboard
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    color="secondary"
-                    fullWidth
-                    leftIcon={User}
-                    onClick={() =>
-                      handleNavigate(APP_ROUTES.DASHBOARD_ACCOUNT_PROFILE)
-                    }
-                    className="min-h-10 justify-start px-3 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
-                  >
-                    Profil Akun
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    color="secondary"
-                    fullWidth
-                    leftIcon={HelpCircle}
-                    onClick={() => handleNavigate(APP_ROUTES.DASHBOARD_HELP)}
-                    className="min-h-10 justify-start px-3 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
-                  >
-                    Bantuan &amp; Panduan
-                  </Button>
-                </div>
-
-                <div className="border-t border-slate-100 p-3">
-                  <Button
-                    size="md"
-                    variant="filled"
-                    color="error"
-                    fullWidth
-                    loading={loading}
-                    leftIcon={LogOut}
-                    onClick={handleLogout}
-                  >
-                    {loading ? "Keluar..." : "Keluar"}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
+        {isAdminLtmnu && (
+          <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#065F46] lg:inline-flex">
+            <Shield className="h-3.5 w-3.5" />
+            <span>Wilayah Kota Tangerang</span>
           </div>
+        )}
+
+        {rightSlot}
+
+        <div className="hidden text-right sm:block">
+          <p className="text-sm font-semibold text-slate-900">{displayName}</p>
+          <p className="text-xs text-slate-500">{roleLabel}</p>
         </div>
+
+        <Avatar name={displayName} image={avatarSrc ?? undefined} size="sm" />
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          loading={isLoggingOut}
+          onClick={handleLogout}
+          aria-label="Keluar dari akun"
+          leftIcon={<LogOut className="h-4 w-4" />}
+          className="hidden min-h-11 sm:inline-flex"
+        >
+          Keluar
+        </Button>
       </div>
     </header>
   );

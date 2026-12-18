@@ -10,15 +10,23 @@ import { buildPaginationQuery } from "@/libs/buildPaginationQuery";
 import { CONSTANTS_API } from "@/libs/constants/api";
 import {
   REQUEST_ID_HEADER,
+  TENANT_DOMAIN_HEADER,
   TENANT_ID_HEADER,
   TENANT_SLUG_HEADER,
 } from "@/libs/constants/app";
+import { isPlatformAdminRole } from "@/libs/enums";
 import { getRequestContext } from "@/libs/requestContext";
 import type {
   PaginateMosquesQueryDTO,
   UpdateMosqueProfileRequestDTO,
+  UpdateMosqueStatusRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
-import type { BackendMosquePayload } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import type {
+  BackendMosquePayload,
+  BackendPaginatedMosquesData,
+  BackendSyncMosquesPayload,
+  SyncMosquesResponseDTO,
+} from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import type { MosqueEntity } from "@/modules/mosques/domain/entities/MosqueEntity";
 import type { IMosqueRepository } from "@/modules/mosques/domain/interfaces/IMosqueRepository";
 import { MosqueMapper } from "@/modules/mosques/domain/mappers/MosqueMapper";
@@ -50,8 +58,13 @@ export class MosqueRepository implements IMosqueRepository {
   private async buildHeaders(): Promise<Record<string, string>> {
     const ctx = getRequestContext();
     const session = await getAuthContext();
-    const tenantSlug =
-      ctx?.tenantSlug ?? session?.tenantSlug ?? env.NEXT_PUBLIC_DEV_TENANT_SLUG;
+    const isMosquelessAdmin =
+      isPlatformAdminRole(session?.role) && !session?.tenantId;
+    const tenantSlug = isMosquelessAdmin
+      ? undefined
+      : (ctx?.tenantSlug ??
+        session?.tenantSlug ??
+        env.NEXT_PUBLIC_DEV_TENANT_SLUG);
     const tenantId = ctx?.tenantId ?? session?.tenantId;
 
     return {
@@ -59,9 +72,15 @@ export class MosqueRepository implements IMosqueRepository {
       Accept: "application/json",
       ...(ctx?.requestId ? { [REQUEST_ID_HEADER]: ctx.requestId } : {}),
       ...(tenantSlug ? { [TENANT_SLUG_HEADER]: tenantSlug } : {}),
+      ...(ctx?.tenantDomain
+        ? { [TENANT_DOMAIN_HEADER]: ctx.tenantDomain }
+        : {}),
       ...(tenantId ? { [TENANT_ID_HEADER]: tenantId } : {}),
       ...(session?.accessToken
-        ? { Authorization: `Bearer ${session.accessToken}` }
+        ? {
+            Authorization: `Bearer ${session.accessToken}`,
+            Cookie: `${env.TAKMIR_SESSION_COOKIE_NAME}=${session.accessToken}`,
+          }
         : {}),
     };
   }
@@ -153,7 +172,7 @@ export class MosqueRepository implements IMosqueRepository {
     dto: UpdateMosqueProfileRequestDTO,
   ): Promise<Result<MosqueEntity, AppError>> {
     const res = await this.requestGateway<BackendMosquePayload>(
-      CONSTANTS_API.TENANTS.ME,
+      CONSTANTS_API.TENANTS.CONFIG,
       {
         method: "PATCH",
         body: JSON.stringify(this.toGatewayBody(dto)),
@@ -229,7 +248,9 @@ export class MosqueRepository implements IMosqueRepository {
       ? `${CONSTANTS_API.TENANTS.LIST}?${qs}`
       : CONSTANTS_API.TENANTS.LIST;
 
-    const res = await this.requestGateway<BackendMosquePayload[]>(path, {
+    const res = await this.requestGateway<
+      BackendPaginatedMosquesData | BackendMosquePayload[]
+    >(path, {
       method: "GET",
     });
     if (res.isFailure) {
@@ -237,7 +258,11 @@ export class MosqueRepository implements IMosqueRepository {
     }
 
     const envelope = res.getValue();
-    const rawItems = envelope.data ?? [];
+    const rawData = envelope.data;
+    const isArrayPayload = Array.isArray(rawData);
+    const rawItems: BackendMosquePayload[] = isArrayPayload
+      ? rawData
+      : (rawData?.items ?? []);
     const entities: MosqueEntity[] = [];
 
     for (const item of rawItems) {
@@ -248,14 +273,134 @@ export class MosqueRepository implements IMosqueRepository {
       entities.push(mapped.getValue());
     }
 
-    const pagination = envelope.meta?.pagination;
+    const metaPagination = envelope.meta?.pagination;
+    const dataPagination = isArrayPayload ? undefined : rawData;
+    const page = dataPagination?.page ?? metaPagination?.page ?? query.page;
+    const limit = dataPagination?.limit ?? metaPagination?.limit ?? query.limit;
+    const total =
+      dataPagination?.total ?? metaPagination?.total ?? entities.length;
+
     return Result.ok({
       items: entities,
-      pagination: createPaginationMeta(
-        pagination?.page ?? query.page,
-        pagination?.limit ?? query.limit,
-        pagination?.total ?? entities.length,
-      ),
+      pagination: createPaginationMeta(page, limit, total),
     });
+  }
+
+  public async updateStatus(
+    id: string,
+    dto: UpdateMosqueStatusRequestDTO,
+  ): Promise<Result<MosqueEntity, AppError>> {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.STATUS_BY_ID(id),
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: dto.status,
+          ...(dto.reason ? { reason: dto.reason } : {}),
+        }),
+      },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
+  }
+
+  public async syncMosques(): Promise<
+    Result<SyncMosquesResponseDTO, AppError>
+  > {
+    const res = await this.requestGateway<BackendSyncMosquesPayload>(
+      CONSTANTS_API.TENANTS.SYNC,
+      { method: "POST" },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data ?? {};
+    return Result.ok({
+      syncedCount: payload.syncedCount ?? payload.synced_count ?? 0,
+      createdCount: payload.createdCount ?? payload.created_count ?? 0,
+      updatedCount: payload.updatedCount ?? payload.updated_count ?? 0,
+      syncedAt:
+        payload.syncedAt ?? payload.synced_at ?? new Date().toISOString(),
+    });
+  }
+
+  public async setCustomDomain(
+    domain: string,
+    verifyToken: string,
+  ): Promise<Result<MosqueEntity, AppError>> {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.CUSTOM_DOMAIN,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          custom_domain: domain,
+          verify_token: verifyToken,
+        }),
+      },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
+  }
+
+  public async verifyCustomDomain(): Promise<Result<MosqueEntity, AppError>> {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.CUSTOM_DOMAIN_VERIFY,
+      { method: "POST" },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
+  }
+
+  public async removeCustomDomain(): Promise<Result<MosqueEntity, AppError>> {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.CUSTOM_DOMAIN,
+      { method: "DELETE" },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
   }
 }

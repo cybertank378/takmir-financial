@@ -1,0 +1,11 @@
+code,name,level,parentCode
+36,Banten,PROVINCE,
+36.71,Kota Tangerang,REGENCY,36
+36.71.01,Tangerang,DISTRICT,36.71
+36.71.02,Jatiuwung,DISTRICT,36.71
+36.71.03,Batuceper,DISTRICT,36.71
+36.71.04,Benda,DISTRICT,36.71
+36.71.05,Cipondoh,DISTRICT,36.71
+36.71.06,Ciledug,DISTRICT,36.71
+36.71.07,Karawaci,DISTRICT,36.71
+36.71.08,Periuk,DISTRICT,36.71

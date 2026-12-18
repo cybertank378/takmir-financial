@@ -345,9 +345,8 @@ describe("Fase 1 Blackbox Testing", () => {
 
       // Assert
       expect(screen.getByText("Total Masjid Aktif")).toBeTruthy();
-      expect(
-        screen.getByRole("button", { name: /Buka Daftar Masjid/i }),
-      ).toBeTruthy();
+      expect(screen.getByText("Kesehatan Layanan Microservices")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Unduh CSV/i })).toBeTruthy();
     });
 
     it("merender KetuaDkmDashboard dengan daftar PENDING_APPROVAL untuk sesi OWNER", async () => {

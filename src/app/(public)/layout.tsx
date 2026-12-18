@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ROUTES } from "@/shared/constants/routes";
+import { CurrentYear } from "@/shared-ui/components/CurrentYear";
 
 export default function PublicAuthLayout({
   children,
@@ -31,7 +32,7 @@ export default function PublicAuthLayout({
       </main>
 
       <footer className="border-t border-[var(--color-border)] bg-white/60 py-4 text-center text-xs text-[var(--color-text-muted)]">
-        © {new Date().getFullYear()} MasjidFin — Amanah &amp; Akuntabel
+        © <CurrentYear /> MasjidFin — Amanah &amp; Akuntabel
       </footer>
     </div>
   );

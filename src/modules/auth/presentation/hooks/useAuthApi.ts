@@ -13,6 +13,7 @@ import type {
   AuthSessionResponseDTO,
 } from "@/modules/auth/domain/dto/AuthResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
+import { clearPwaCaches } from "@/shared/lib/pwa/registerServiceWorker";
 
 const authApi = createApiExecutor("/api/auth");
 
@@ -82,6 +83,7 @@ export function useAuthApi() {
             skipAuthRefresh: true,
           },
         );
+        await clearPwaCaches();
         return res.data;
       }),
     [run],

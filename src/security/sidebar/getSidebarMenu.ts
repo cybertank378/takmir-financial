@@ -21,6 +21,84 @@ export interface SidebarGroup {
   readonly items: readonly SidebarItem[];
 }
 
+const SUPER_ADMIN_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
+  {
+    key: "platform",
+    label: "Platform SaaS",
+    items: [
+      {
+        key: "dashboard",
+        label: "Dashboard Platform",
+        href: "/dashboard",
+        permission: Permissions.DASHBOARD_VIEW,
+      },
+      {
+        key: "mosque",
+        label: "Manajemen Masjid & Musholla",
+        href: "/dashboard/mosques",
+        permission: Permissions.MOSQUES_READ,
+      },
+      {
+        key: "billing",
+        label: "Langganan & Billing",
+        href: "/dashboard/billing",
+        permission: Permissions.PLATFORM_BILLING_MANAGE,
+      },
+    ],
+  },
+  {
+    key: "operations",
+    label: "Operasional & Keamanan",
+    items: [
+      {
+        key: "monitoring",
+        label: "Monitoring Sistem",
+        href: "/dashboard/monitoring",
+        permission: Permissions.PLATFORM_MONITORING_READ,
+      },
+      {
+        key: "audit-logs",
+        label: "Audit Log Global",
+        href: "/dashboard/audit-logs",
+        permission: Permissions.AUDIT_READ,
+      },
+    ],
+  },
+];
+
+const ADMIN_LTMNU_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
+  {
+    key: "ltmnu",
+    label: "LTMNU Kota Tangerang",
+    items: [
+      {
+        key: "dashboard",
+        label: "Dashboard LTMNU",
+        href: "/dashboard",
+        permission: Permissions.DASHBOARD_VIEW,
+      },
+      {
+        key: "mosque",
+        label: "Direktori Masjid & Musholla",
+        href: "/dashboard/mosques",
+        permission: Permissions.MOSQUES_READ,
+      },
+      {
+        key: "verifications",
+        label: "Verifikasi Tenant",
+        href: "/dashboard/verifications",
+        permission: Permissions.PLATFORM_TENANTS_VERIFY,
+      },
+      {
+        key: "adoption",
+        label: "Statistik Adopsi Wilayah",
+        href: "/dashboard/adoption",
+        permission: Permissions.PLATFORM_ADOPTION_READ,
+      },
+    ],
+  },
+];
+
 const BASE_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
   {
     key: "overview",
@@ -132,12 +210,30 @@ export function filterSidebarItems(
 export function getSidebarMenu(
   role: string = UserRole.PENGURUS_MASJID,
   hasMosque = true,
+  canUseFinance = true,
 ): SidebarGroup[] {
-  const groups = hasMosque
-    ? BASE_SIDEBAR_GROUPS
-    : BASE_SIDEBAR_GROUPS.filter(
-        (group) => group.key === "overview" || group.key === "administration",
-      );
+  const normalizedRole = role.trim().toUpperCase();
+
+  if (normalizedRole === "SUPER_ADMIN") {
+    return SUPER_ADMIN_SIDEBAR_GROUPS.map((group) => ({
+      ...group,
+      items: filterSidebarItems(group.items, normalizedRole),
+    })).filter((group) => group.items.length > 0);
+  }
+
+  if (normalizedRole === "ADMIN_LTMNU") {
+    return ADMIN_LTMNU_SIDEBAR_GROUPS.map((group) => ({
+      ...group,
+      items: filterSidebarItems(group.items, normalizedRole),
+    })).filter((group) => group.items.length > 0);
+  }
+
+  const groups =
+    hasMosque && canUseFinance
+      ? BASE_SIDEBAR_GROUPS
+      : BASE_SIDEBAR_GROUPS.filter(
+          (group) => group.key === "overview" || group.key === "administration",
+        );
 
   return groups
     .map((group) => ({

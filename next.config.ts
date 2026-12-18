@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   serverExternalPackages: ["@aws-sdk/client-s3"],
+  experimental: {
+    agentUpgrade: false,
+  },
   images: {
     remotePatterns: [
       {
@@ -55,6 +58,7 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    root: process.cwd(),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

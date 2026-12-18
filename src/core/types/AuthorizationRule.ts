@@ -13,6 +13,8 @@ export type AuthAction =
 export interface AuthorizationContext {
   userId: string;
   tenantId?: string;
+  tenantStatus?: string;
+  subscriptionStatus?: string;
   role: string;
   permissions?: readonly string[];
 }

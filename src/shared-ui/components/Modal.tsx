@@ -91,7 +91,7 @@ export const Modal: FC<ModalProps> = ({
     // biome-ignore lint/a11y/noStaticElementInteractions: modal overlay backdrop dismisses dialog
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center sm:px-4"
       onClick={handleOverlayClick}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
@@ -99,10 +99,10 @@ export const Modal: FC<ModalProps> = ({
     >
       <div
         className={clsx(
-          "w-full rounded-2xl bg-white p-8",
-          "border border-gray-100", // ✅ tambah ini
-          "shadow-2xl", // ✅ lebih kuat
-          "max-h-[90vh] overflow-y-auto scrollbar-modern",
+          "w-full rounded-t-2xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-8",
+          "border border-gray-100",
+          "shadow-2xl",
+          "max-h-[90dvh] overflow-y-auto scrollbar-modern",
           sizeMap[size],
           className,
         )}
@@ -134,7 +134,7 @@ export const Modal: FC<ModalProps> = ({
             <Button
               variant="outline"
               color={cancelColor}
-              className={clsx("min-w-[110px]", cancelButtonClassName)}
+              className={clsx("min-h-11 min-w-[110px]", cancelButtonClassName)}
               onClick={onClose}
               disabled={submitLoading}
             >
@@ -144,7 +144,7 @@ export const Modal: FC<ModalProps> = ({
             <Button
               variant="filled"
               color={submitColor}
-              className={clsx("min-w-[110px]", submitButtonClassName)}
+              className={clsx("min-h-11 min-w-[110px]", submitButtonClassName)}
               onClick={onSubmit}
               disabled={submitDisabled || submitLoading}
               loading={submitLoading}

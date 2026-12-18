@@ -33,11 +33,19 @@ describe("policyEngine", () => {
     expect(crossTenant.isFailure).toBe(true);
     expect(crossTenant.getError().code).toBe("ERR_TENANT_SCOPE_VIOLATION");
 
-    const superAdmin = await evaluatePolicy(
+    const superAdminMosques = await evaluatePolicy(
+      { userId: "sa", role: "SUPER_ADMIN" },
+      Permissions.MOSQUES_READ,
+      { targetTenantId: "tenant-b" },
+    );
+    expect(superAdminMosques.isSuccess).toBe(true);
+
+    const superAdminFinanceDenied = await evaluatePolicy(
       { userId: "sa", role: "SUPER_ADMIN" },
       Permissions.JOURNALS_READ,
       { targetTenantId: "tenant-b" },
     );
-    expect(superAdmin.isSuccess).toBe(true);
+    expect(superAdminFinanceDenied.isFailure).toBe(true);
+    expect(superAdminFinanceDenied.getError().statusCode).toBe(403);
   });
 });

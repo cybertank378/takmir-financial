@@ -1,6 +1,7 @@
 import { env } from "@/core/env";
 import {
   REQUEST_ID_HEADER,
+  TENANT_DOMAIN_HEADER,
   TENANT_ID_HEADER,
   TENANT_SLUG_HEADER,
   USER_ID_HEADER,
@@ -17,9 +18,11 @@ export async function runWithRequestContext(
 ): Promise<Response> {
   const requestId =
     req.headers.get(REQUEST_ID_HEADER)?.trim() || `req_${crypto.randomUUID()}`;
+  const tenantDomain =
+    req.headers.get(TENANT_DOMAIN_HEADER)?.trim() || undefined;
   const tenantSlug =
     req.headers.get(TENANT_SLUG_HEADER)?.trim() ||
-    env.NEXT_PUBLIC_DEV_TENANT_SLUG;
+    (tenantDomain ? undefined : env.NEXT_PUBLIC_DEV_TENANT_SLUG);
   const tenantId = req.headers.get(TENANT_ID_HEADER)?.trim() || undefined;
   const userId = req.headers.get(USER_ID_HEADER)?.trim() || undefined;
   const role = req.headers.get(USER_ROLE_HEADER)?.trim() || undefined;
@@ -28,6 +31,7 @@ export async function runWithRequestContext(
   const context: RequestContextData = {
     requestId,
     tenantSlug,
+    tenantDomain,
     tenantId,
     userId,
     role,

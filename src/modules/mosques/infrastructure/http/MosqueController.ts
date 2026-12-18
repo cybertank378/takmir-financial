@@ -1,18 +1,34 @@
 import { BaseController } from "@/core/base/BaseController";
+import { AppError } from "@/core/errors/AppError";
 import { parseRequestBody } from "@/core/response/validationHelper";
 import { HttpResultHandler } from "@/core/utils/HttpResultHandler";
 import { parseQueryParams } from "@/core/utils/QueryParams";
 import { RouteParamHelper } from "@/core/utils/RouteParamHelper";
 import type { GetMosqueProfileUseCase } from "@/modules/mosques/application/usecases/GetMosqueProfileUseCase";
 import type { PaginateMosquesUseCase } from "@/modules/mosques/application/usecases/PaginateMosquesUseCase";
+import type { RemoveCustomDomainUseCase } from "@/modules/mosques/application/usecases/RemoveCustomDomainUseCase";
+import type { SetCustomDomainUseCase } from "@/modules/mosques/application/usecases/SetCustomDomainUseCase";
+import type { SyncMosquesUseCase } from "@/modules/mosques/application/usecases/SyncMosquesUseCase";
 import type { UpdateMosqueProfileUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueProfileUseCase";
-import { updateMosqueProfileSchema } from "@/modules/mosques/infrastructure/validators/mosque.validator";
+import type { UpdateMosqueStatusUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueStatusUseCase";
+import type { VerifyCustomDomainUseCase } from "@/modules/mosques/application/usecases/VerifyCustomDomainUseCase";
+import {
+  setCustomDomainSchema,
+  updateMosqueProfileSchema,
+  updateMosqueStatusSchema,
+} from "@/modules/mosques/infrastructure/validators/mosque.validator";
 import { getAuthContext } from "@/security/AuthContext";
+import { assertPlatformAccess } from "@/security/scopeGuard";
 
 export interface MosqueUseCases {
   getMosqueProfileUseCase: GetMosqueProfileUseCase;
   updateMosqueProfileUseCase: UpdateMosqueProfileUseCase;
   paginateMosquesUseCase: PaginateMosquesUseCase;
+  updateMosqueStatusUseCase?: UpdateMosqueStatusUseCase;
+  syncMosquesUseCase?: SyncMosquesUseCase;
+  setCustomDomainUseCase?: SetCustomDomainUseCase;
+  verifyCustomDomainUseCase?: VerifyCustomDomainUseCase;
+  removeCustomDomainUseCase?: RemoveCustomDomainUseCase;
 }
 
 export class MosqueController extends BaseController {
@@ -115,6 +131,137 @@ export class MosqueController extends BaseController {
     });
     return HttpResultHandler.fromResult(result, {
       message: "Data masjid berhasil diperbarui",
+    });
+  }
+
+  public async setCustomDomain(req: Request): Promise<Response> {
+    if (!this.useCases.setCustomDomainUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Fitur custom domain tidak aktif", {
+          code: "ERR_CUSTOM_DOMAIN_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const parsed = await parseRequestBody(req, setCustomDomainSchema);
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const result = await this.useCases.setCustomDomainUseCase.execute({
+      context,
+      dto: parsed.getValue(),
+    });
+    return HttpResultHandler.fromResult(result, {
+      message:
+        "Custom domain tersimpan. Silakan tambahkan record DNS CNAME & TXT untuk verifikasi.",
+    });
+  }
+
+  public async verifyCustomDomain(_req: Request): Promise<Response> {
+    if (!this.useCases.verifyCustomDomainUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Fitur verifikasi custom domain tidak aktif", {
+          code: "ERR_CUSTOM_DOMAIN_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const result = await this.useCases.verifyCustomDomainUseCase.execute({
+      context,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Verifikasi DNS custom domain berhasil",
+    });
+  }
+
+  public async removeCustomDomain(_req: Request): Promise<Response> {
+    if (!this.useCases.removeCustomDomainUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Fitur hapus custom domain tidak aktif", {
+          code: "ERR_CUSTOM_DOMAIN_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const result = await this.useCases.removeCustomDomainUseCase.execute({
+      context,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Custom domain berhasil dihapus",
+    });
+  }
+
+  public async updateStatusById(
+    req: Request,
+    params: Record<string, string | string[] | undefined>,
+  ): Promise<Response> {
+    if (!this.useCases.updateMosqueStatusUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Aksi ubah status masjid tidak aktif", {
+          code: "ERR_MOSQUE_STATUS_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const platformGuard = assertPlatformAccess(context, [
+      "SUPER_ADMIN",
+      "ADMIN_LTMNU",
+    ]);
+    if (platformGuard.isFailure) {
+      return HttpResultHandler.fromError(platformGuard.getError());
+    }
+
+    const idParam = RouteParamHelper.getUuidParam(params, "id");
+    if (idParam.isFailure) {
+      return HttpResultHandler.fromError(idParam.getError());
+    }
+
+    const parsed = await parseRequestBody(req, updateMosqueStatusSchema);
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const result = await this.useCases.updateMosqueStatusUseCase.execute({
+      context,
+      mosqueId: idParam.getValue(),
+      dto: parsed.getValue(),
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Status masjid berhasil diperbarui",
+    });
+  }
+
+  public async syncMosques(_req: Request): Promise<Response> {
+    if (!this.useCases.syncMosquesUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Sinkronisasi data masjid tidak aktif", {
+          code: "ERR_MOSQUE_SYNC_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const platformGuard = assertPlatformAccess(context, [
+      "SUPER_ADMIN",
+      "ADMIN_LTMNU",
+    ]);
+    if (platformGuard.isFailure) {
+      return HttpResultHandler.fromError(platformGuard.getError());
+    }
+
+    const result = await this.useCases.syncMosquesUseCase.execute({ context });
+    return HttpResultHandler.fromResult(result, {
+      message: "Sinkronisasi data masjid berhasil",
     });
   }
 }
