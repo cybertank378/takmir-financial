@@ -4,6 +4,7 @@ import type {
   MosqueType,
   SubscriptionStatus,
 } from "@/modules/mosques/domain/entities/MosqueEntity";
+import type { LtmnuRegistrationTier } from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 
 export interface CustomDomainDnsRecordDTO {
   type: "CNAME" | "TXT";
@@ -91,6 +92,11 @@ export interface MosqueResponseDTO {
   subscriptionStatus: SubscriptionStatus;
   activatedBy: string | null;
   syncedAt: string | null;
+  verifiedAt?: string | null;
+  publishedAt?: string | null;
+  ltmnuTier?: LtmnuRegistrationTier;
+  qrEligible?: boolean;
+  publicProfileUrl?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   monthlyTransactions: number;
@@ -173,6 +179,16 @@ export interface BackendMosquePayload {
   activatedBy?: string | null;
   synced_at?: string | null;
   syncedAt?: string | null;
+  verified_at?: string | null;
+  verifiedAt?: string | null;
+  published_at?: string | null;
+  publishedAt?: string | null;
+  ltmnu_tier?: LtmnuRegistrationTier;
+  ltmnuTier?: LtmnuRegistrationTier;
+  qr_eligible?: boolean;
+  qrEligible?: boolean;
+  public_profile_url?: string | null;
+  publicProfileUrl?: string | null;
   monthly_transactions?: number;
   monthlyTransactions?: number;
   status?: MosqueStatus;

@@ -25,6 +25,7 @@ import { showSuccessToast } from "@/shared-ui/components/Toast";
 export interface CustomDomainCardProps {
   readonly mosque: MosqueResponseDTO;
   readonly baseDomain?: string;
+  readonly compact?: boolean;
   readonly isLoading?: boolean;
   readonly canManage?: boolean;
   readonly onSaveDomain: (domain: string) => Promise<void> | void;
@@ -54,6 +55,7 @@ function getDomainStatusPill(status: MosqueResponseDTO["customDomainStatus"]): {
 export function CustomDomainCard({
   mosque,
   baseDomain = DEFAULT_BASE_DOMAIN,
+  compact = false,
   isLoading = false,
   canManage = true,
   onSaveDomain,
@@ -99,32 +101,60 @@ export function CustomDomainCard({
           <StatusPill label={statusPill.label} tone={statusPill.tone} />
         }
       >
-        <div className="space-y-6">
+        <div className={compact ? "space-y-4" : "space-y-6"}>
           {/* Default MVP Subdomain */}
-          <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <p className="text-xs font-semibold tracking-wide text-[#065F46] uppercase">
-                  Subdomain Default Masjid (MVP)
-                </p>
-                <p className="truncate font-mono text-sm font-semibold text-slate-900">
+          {compact ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-3.5 py-2.5 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-semibold text-[#065F46]">
+                  Subdomain Bawaan:
+                </span>
+                <span className="truncate font-mono font-semibold text-slate-900">
                   {defaultSubdomainUrl}
-                </p>
+                </span>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                leftIcon={<Copy className="h-4 w-4" />}
+                leftIcon={<Copy className="h-3.5 w-3.5" />}
                 onClick={() =>
                   void copyToClipboard(defaultSubdomainUrl, "Tautan subdomain")
                 }
-                className="min-h-11 w-full sm:w-auto"
+                className="min-h-8 shrink-0 px-2.5"
               >
-                Salin Tautan
+                Salin
               </Button>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-xs font-semibold tracking-wide text-[#065F46] uppercase">
+                    Subdomain Default Masjid (MVP)
+                  </p>
+                  <p className="truncate font-mono text-sm font-semibold text-slate-900">
+                    {defaultSubdomainUrl}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Copy className="h-4 w-4" />}
+                  onClick={() =>
+                    void copyToClipboard(
+                      defaultSubdomainUrl,
+                      "Tautan subdomain",
+                    )
+                  }
+                  className="min-h-11 w-full sm:w-auto"
+                >
+                  Salin Tautan
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Custom Domain Section — Feature Gated (PRO / ENTERPRISE) */}
           <FeatureGate

@@ -8,6 +8,11 @@ import {
   MosqueEntity,
   type MosqueType,
 } from "@/modules/mosques/domain/entities/MosqueEntity";
+import {
+  buildTakmirDigitalPublicProfileUrl,
+  isMosqueQrEligible,
+  parseLtmnuRegistrationTier,
+} from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import { MosqueSlug } from "@/modules/mosques/domain/value-objects/MosqueSlug";
 
 function normalizeMosqueType(raw?: string | null): MosqueType {
@@ -116,6 +121,27 @@ export const MosqueMapper = {
           payload.verification_status ?? payload.verificationStatus ?? null,
         publicationStatus:
           payload.publication_status ?? payload.publicationStatus ?? null,
+        verifiedAt: payload.verified_at ?? payload.verifiedAt ?? null,
+        publishedAt: payload.published_at ?? payload.publishedAt ?? null,
+        ltmnuTier:
+          payload.ltmnu_tier ??
+          payload.ltmnuTier ??
+          parseLtmnuRegistrationTier(
+            resolvedLtmnuCode,
+            payload.verification_status ?? payload.verificationStatus,
+            payload.publication_status ?? payload.publicationStatus,
+          ),
+        qrEligible:
+          typeof (payload.qr_eligible ?? payload.qrEligible) === "boolean"
+            ? Boolean(payload.qr_eligible ?? payload.qrEligible)
+            : isMosqueQrEligible(
+                payload.verification_status ?? payload.verificationStatus,
+                resolvedLtmnuCode,
+              ),
+        publicProfileUrl: buildTakmirDigitalPublicProfileUrl(
+          resolvedLtmnuCode,
+          payload.public_profile_url ?? payload.publicProfileUrl,
+        ),
         completionPercentage: Math.max(
           0,
           Math.min(
@@ -202,6 +228,11 @@ export const MosqueMapper = {
       subscriptionStatus: entity.subscriptionStatus,
       activatedBy: entity.activatedBy,
       syncedAt: entity.syncedAt,
+      verifiedAt: entity.verifiedAt,
+      publishedAt: entity.publishedAt,
+      ltmnuTier: entity.ltmnuTier,
+      qrEligible: entity.qrEligible,
+      publicProfileUrl: entity.publicProfileUrl,
       createdAt: entity.createdAt ? entity.createdAt.toISOString() : null,
       updatedAt: entity.updatedAt ? entity.updatedAt.toISOString() : null,
       monthlyTransactions: entity.monthlyTransactions,
