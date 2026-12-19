@@ -24,7 +24,19 @@ const CREATE_AND_REVERSE_ROLES = new Set([
   "BENDAHARA",
 ]);
 
+const DRAFT_ONLY_ROLES = new Set(["STAFF", "PENGURUS_MASJID"]);
+
 const OWNER_ONLY_ROLES = new Set(["SUPER_ADMIN", "OWNER", "KETUA_DKM"]);
+
+const PERIOD_READ_ROLES = new Set([
+  "SUPER_ADMIN",
+  "OWNER",
+  "KETUA_DKM",
+  "TREASURER",
+  "BENDAHARA",
+  "AUDITOR",
+  "PENGAWAS",
+]);
 
 function requireAuth(
   context: AuthorizationContext | null | undefined,
@@ -61,6 +73,38 @@ export const JournalAuthorizationPolicy = {
 
   canCreate(
     context: AuthorizationContext | null | undefined,
+    requestedStatus?: "DRAFT" | "POSTED",
+  ): Result<void, AppError> {
+    const auth = requireAuth(context);
+    if (auth.isFailure) return Result.fail(auth.getError());
+
+    const role = auth.getValue().role;
+    if (CREATE_AND_REVERSE_ROLES.has(role)) {
+      return Result.ok(undefined);
+    }
+
+    if (DRAFT_ONLY_ROLES.has(role)) {
+      if (requestedStatus === "DRAFT") {
+        return Result.ok(undefined);
+      }
+      return Result.fail(
+        new AppError(
+          "Staf DKM (STAFF) hanya diizinkan menyimpan catatan harian sebagai DRAFT. Posting langsung khusus Bendahara atau Ketua DKM.",
+          { code: "ERR_FORBIDDEN_STAFF_DIRECT_POST", statusCode: 403 },
+        ),
+      );
+    }
+
+    return Result.fail(
+      new AppError(
+        "Hanya Ketua DKM (OWNER) atau Bendahara (TREASURER) yang dapat mencatat transaksi jurnal",
+        { code: "ERR_FORBIDDEN_JOURNAL_CREATE", statusCode: 403 },
+      ),
+    );
+  },
+
+  canSubmitDraft(
+    context: AuthorizationContext | null | undefined,
   ): Result<void, AppError> {
     const auth = requireAuth(context);
     if (auth.isFailure) return Result.fail(auth.getError());
@@ -68,9 +112,45 @@ export const JournalAuthorizationPolicy = {
     if (!CREATE_AND_REVERSE_ROLES.has(auth.getValue().role)) {
       return Result.fail(
         new AppError(
-          "Hanya Ketua DKM (OWNER) atau Bendahara (TREASURER) yang dapat mencatat transaksi jurnal",
-          { code: "ERR_FORBIDDEN_JOURNAL_CREATE", statusCode: 403 },
+          "Hanya Ketua DKM (OWNER) atau Bendahara (TREASURER) yang dapat mengajukan/memposting draft jurnal",
+          { code: "ERR_FORBIDDEN_JOURNAL_SUBMIT", statusCode: 403 },
         ),
+      );
+    }
+
+    return Result.ok(undefined);
+  },
+
+  canReject(
+    context: AuthorizationContext | null | undefined,
+  ): Result<void, AppError> {
+    const auth = requireAuth(context);
+    if (auth.isFailure) return Result.fail(auth.getError());
+
+    if (!OWNER_ONLY_ROLES.has(auth.getValue().role)) {
+      return Result.fail(
+        new AppError(
+          "Hanya Ketua DKM (OWNER) yang dapat menolak pengajuan jurnal pengeluaran",
+          { code: "ERR_FORBIDDEN_JOURNAL_REJECT", statusCode: 403 },
+        ),
+      );
+    }
+
+    return Result.ok(undefined);
+  },
+
+  canListPeriods(
+    context: AuthorizationContext | null | undefined,
+  ): Result<void, AppError> {
+    const auth = requireAuth(context);
+    if (auth.isFailure) return Result.fail(auth.getError());
+
+    if (!PERIOD_READ_ROLES.has(auth.getValue().role)) {
+      return Result.fail(
+        new AppError("Anda tidak memiliki izin melihat riwayat tutup buku", {
+          code: "ERR_FORBIDDEN_PERIOD_LIST",
+          statusCode: 403,
+        }),
       );
     }
 

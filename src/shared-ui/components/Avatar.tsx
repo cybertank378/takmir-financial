@@ -72,7 +72,7 @@ export const Avatar: FC<AvatarProps> = ({
       className={[
         "relative inline-flex items-center justify-center",
         "overflow-hidden rounded-full",
-        hasImage ? "bg-transparent" : "bg-blue-600",
+        hasImage ? "bg-transparent" : "bg-[#059669]",
         "font-semibold text-white select-none",
         sizeClasses[size],
         className,

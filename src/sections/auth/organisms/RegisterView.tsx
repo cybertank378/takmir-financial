@@ -2,13 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import type { RegisterTenantRequestDTO } from "@/modules/auth/domain/dto/AuthRequestDTO";
+import type { PublicTenantIdentityDTO } from "@/modules/auth/domain/dto/AuthResponseDTO";
 import { useAuthApi } from "@/modules/auth/presentation/hooks/useAuthApi";
+import { AuthShellCard } from "@/sections/auth/molecules/AuthShellCard";
 import { RegisterTenantFormView } from "@/sections/auth/molecules/RegisterTenantFormView";
 import { ROUTES } from "@/shared/constants/routes";
-import { Card } from "@/shared-ui/components/Card";
 import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
 
-export function RegisterView() {
+export interface RegisterViewProps {
+  readonly initialTenantIdentity?: PublicTenantIdentityDTO | null;
+}
+
+export function RegisterView({ initialTenantIdentity }: RegisterViewProps) {
   const router = useRouter();
   const { register, isLoading } = useAuthApi();
 
@@ -16,7 +21,7 @@ export function RegisterView() {
     try {
       await register(payload);
       showSuccessToast(
-        "Pendaftaran masjid berhasil. Selamat datang di MasjidFin!",
+        "Pendaftaran masjid berhasil. Selamat datang di TakmirAmanah!",
       );
       router.push(ROUTES.DASHBOARD);
       router.refresh();
@@ -30,8 +35,11 @@ export function RegisterView() {
   };
 
   return (
-    <Card elevated className="w-full max-w-lg">
+    <AuthShellCard
+      activeTab="register"
+      initialTenantIdentity={initialTenantIdentity}
+    >
       <RegisterTenantFormView isLoading={isLoading} onSubmit={handleRegister} />
-    </Card>
+    </AuthShellCard>
   );
 }

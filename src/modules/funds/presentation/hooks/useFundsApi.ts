@@ -3,6 +3,10 @@
 import { useCallback, useState } from "react";
 import type { PaginationMeta } from "@/core/types/ApiResponse";
 import type {
+  CreateFundRequestDTO,
+  UpdateFundRequestDTO,
+} from "@/modules/funds/domain/dto/FundRequestDTO";
+import type {
   FundResponseDTO,
   FundSummaryDTO,
 } from "@/modules/funds/domain/dto/FundResponseDTO";
@@ -59,11 +63,37 @@ export function useFundsApi() {
     [run],
   );
 
+  const create = useCallback(
+    (payload: CreateFundRequestDTO) =>
+      run(async () => {
+        const res = await fundsApi.post<FundResponseDTO, CreateFundRequestDTO>(
+          "",
+          payload,
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
+  const update = useCallback(
+    (id: string, payload: UpdateFundRequestDTO) =>
+      run(async () => {
+        const res = await fundsApi.patch<FundResponseDTO, UpdateFundRequestDTO>(
+          `/${id}`,
+          payload,
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
     paginate,
     getSummary,
     getById,
+    create,
+    update,
   };
 }

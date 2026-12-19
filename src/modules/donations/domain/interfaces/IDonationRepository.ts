@@ -4,14 +4,22 @@ import type { AppError } from "@/core/errors/AppError";
 import type {
   CreateCampaignRequestDTO,
   CreateDonationCheckoutRequestDTO,
+  CreatePledgeRequestDTO,
+  GetDonorAnnualSummaryQueryDTO,
   PaginateCampaignsQueryDTO,
   PaginateDonationsQueryDTO,
+  PaginatePledgesQueryDTO,
 } from "@/modules/donations/domain/dto/DonationRequestDTO";
+import type {
+  DonationReceiptResponseDTO,
+  DonorAnnualSummaryResponseDTO,
+} from "@/modules/donations/domain/dto/DonationResponseDTO";
 import type {
   CampaignEntity,
   CampaignStatus,
 } from "@/modules/donations/domain/entities/CampaignEntity";
 import type { DonationEntity } from "@/modules/donations/domain/entities/DonationEntity";
+import type { PledgeEntity } from "@/modules/donations/domain/entities/PledgeEntity";
 
 export interface IDonationRepository {
   paginateCampaigns(
@@ -34,4 +42,17 @@ export interface IDonationRepository {
     idempotencyKey?: string,
   ): Promise<Result<DonationEntity, AppError>>;
   getDonationById(id: string): Promise<Result<DonationEntity | null, AppError>>;
+  getDonationReceipt(
+    id: string,
+  ): Promise<Result<DonationReceiptResponseDTO | null, AppError>>;
+  getDonorAnnualSummary(
+    query: GetDonorAnnualSummaryQueryDTO,
+  ): Promise<Result<DonorAnnualSummaryResponseDTO, AppError>>;
+  createPledge(
+    dto: CreatePledgeRequestDTO,
+    idempotencyKey?: string,
+  ): Promise<Result<PledgeEntity, AppError>>;
+  paginatePledges(
+    query: PaginatePledgesQueryDTO,
+  ): Promise<Result<PaginatedResultDTO<PledgeEntity>, AppError>>;
 }

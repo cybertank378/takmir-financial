@@ -8,7 +8,7 @@ export interface MosqueDetailSectionProps {
 
 export function MosqueDetailSection({ mosqueId }: MosqueDetailSectionProps) {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <MosqueDetailView mosqueId={mosqueId} />
     </div>
   );

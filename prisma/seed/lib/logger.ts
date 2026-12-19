@@ -20,7 +20,7 @@ export async function writeSeedLog(
 ): Promise<string> {
   const timestamp = new Date().toISOString();
   const lines = [
-    `=== MasjidFin Prisma Seeder Run (${timestamp}) ===`,
+    `=== TakmirAmanah Prisma Seeder Run (${timestamp}) ===`,
     ...entries.map(
       (entry) =>
         `[${entry.status}] ${entry.entity}: ${entry.processed} records${entry.message ? ` — ${entry.message}` : ""}`,

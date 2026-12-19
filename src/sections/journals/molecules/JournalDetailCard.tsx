@@ -80,6 +80,16 @@ export function JournalDetailCard({ entry }: JournalDetailCardProps) {
             mono
           />
         </div>
+
+        {entry.status === "REJECTED" && entry.rejectionReason ? (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+          >
+            <p className="font-bold text-red-800">Alasan Penolakan Ketua DKM</p>
+            <p className="mt-1 leading-relaxed">{entry.rejectionReason}</p>
+          </div>
+        ) : null}
       </Card>
 
       <Card className="p-4 sm:p-6">

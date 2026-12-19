@@ -30,10 +30,17 @@ function resolveInitialType(
   return "INCOME";
 }
 
-export function CreateJournalView() {
+export interface CreateJournalViewProps {
+  readonly isDraftOnly?: boolean;
+}
+
+export function CreateJournalView({
+  isDraftOnly: forceDraftOnly = false,
+}: CreateJournalViewProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialType = resolveInitialType(searchParams.get("action"));
+  const isDraftOnly = forceDraftOnly || searchParams.get("mode") === "draft";
 
   const { paginate: paginateFunds } = useFundsApi();
   const { paginate: paginateAccounts } = useAccountsApi();
@@ -137,6 +144,7 @@ export function CreateJournalView() {
       ) : (
         <JournalFormView
           initialType={initialType}
+          isDraftOnly={isDraftOnly}
           funds={funds}
           accounts={accounts}
           isSubmitting={isSubmitting}

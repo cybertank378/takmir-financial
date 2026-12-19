@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import DashboardPage from "@/app/(protected)/dashboard/page";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { AdminLtmnuDashboard } from "@/sections/dashboard/pages/AdminLtmnuDashboardSection";
+import { DashboardRoleRouter as DashboardPage } from "@/sections/dashboard/pages/DashboardRoleRouter";
 import { StaffDashboard } from "@/sections/dashboard/pages/StaffDashboardSection";
 import { SuperAdminDashboard } from "@/sections/dashboard/pages/SuperAdminDashboardSection";
 import * as AuthContextModule from "@/security/AuthContext";
@@ -147,12 +147,32 @@ describe("RBAC, Scope Guard, Sidebar, & Role Dashboards (Triple-A)", () => {
     // Assert — Autonomous tenant roles see mosque menus according to permissions
     expect(ownerHrefs).toContain("/dashboard/journals");
     expect(ownerHrefs).toContain("/dashboard/users");
+    expect(ownerHrefs).toContain("/dashboard/mosques");
     expect(treasurerHrefs).toContain("/dashboard/journals");
     expect(treasurerHrefs).not.toContain("/dashboard/users");
+    expect(treasurerHrefs).not.toContain("/dashboard/mosques");
     expect(auditorHrefs).toContain("/dashboard/reports");
     expect(auditorHrefs).not.toContain("/dashboard/users");
+    expect(auditorHrefs).not.toContain("/dashboard/mosques");
     expect(staffHrefs).toContain("/dashboard/journals");
     expect(staffHrefs).not.toContain("/dashboard/users");
+    expect(staffHrefs).not.toContain("/dashboard/mosques");
+
+    // Assert — Layar TV 16:9 sidebar href uses dynamic /public/<slug>/tv and hides when tenantSlug empty
+    const ownerWithSlugHrefs = getSidebarMenu(
+      "OWNER",
+      true,
+      true,
+      "demo-al-ikhlas",
+    )
+      .flatMap((g) => g.items)
+      .map((i) => i.href);
+    expect(ownerWithSlugHrefs).toContain("/public/demo-al-ikhlas/tv");
+
+    const ownerWithoutSlugLabels = getSidebarMenu("OWNER", true, true, "")
+      .flatMap((g) => g.items)
+      .map((i) => i.label);
+    expect(ownerWithoutSlugLabels).not.toContain("Layar TV 16:9");
 
     // Assert — Tenant belum terverifikasi / belum berlangganan (canUseFinance=false) tidak melihat menu keuangan
     const unsubscribedOwnerHrefs = getSidebarMenu("OWNER", true, false)

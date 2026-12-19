@@ -14,3 +14,13 @@ export async function GET(
     createFundController().getById(req, params),
   );
 }
+
+export async function PATCH(
+  req: Request,
+  context: RouteContext,
+): Promise<Response> {
+  const params = await context.params;
+  return runWithRequestContext(req, () =>
+    createFundController().update(req, params),
+  );
+}

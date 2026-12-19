@@ -1,15 +1,22 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { isPlatformAdminRole } from "@/libs/enums";
+import { isPlatformAdminRole, UserRole } from "@/libs/enums";
 import { MosqueDirectorySection } from "@/sections/mosques/pages/MosqueDirectorySection";
 import { MosqueProfileSection } from "@/sections/mosques/pages/MosqueProfileSection";
 import { getAuthContext } from "@/security/AuthContext";
+import { ROUTES } from "@/shared/constants/routes";
 import Skeleton from "@/shared-ui/components/Skeleton";
 
 async function DashboardMosquesContent() {
   const session = await getAuthContext();
+  const role = session?.role?.trim().toUpperCase() ?? "";
 
-  if (isPlatformAdminRole(session?.role)) {
+  if (isPlatformAdminRole(role)) {
     return <MosqueDirectorySection />;
+  }
+
+  if (role !== "OWNER" && role !== UserRole.KETUA_DKM) {
+    redirect(ROUTES.DASHBOARD);
   }
 
   return <MosqueProfileSection />;

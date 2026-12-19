@@ -4,15 +4,18 @@ import { parseRequestBody } from "@/core/response/validationHelper";
 import { HttpResultHandler } from "@/core/utils/HttpResultHandler";
 import { parseQueryParams } from "@/core/utils/QueryParams";
 import { RouteParamHelper } from "@/core/utils/RouteParamHelper";
+import type { GetAdoptionStatsUseCase } from "@/modules/mosques/application/usecases/GetAdoptionStatsUseCase";
 import type { GetMosqueProfileUseCase } from "@/modules/mosques/application/usecases/GetMosqueProfileUseCase";
 import type { PaginateMosquesUseCase } from "@/modules/mosques/application/usecases/PaginateMosquesUseCase";
 import type { RemoveCustomDomainUseCase } from "@/modules/mosques/application/usecases/RemoveCustomDomainUseCase";
+import type { RequestSubscriptionUpgradeUseCase } from "@/modules/mosques/application/usecases/RequestSubscriptionUpgradeUseCase";
 import type { SetCustomDomainUseCase } from "@/modules/mosques/application/usecases/SetCustomDomainUseCase";
 import type { SyncMosquesUseCase } from "@/modules/mosques/application/usecases/SyncMosquesUseCase";
 import type { UpdateMosqueProfileUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueProfileUseCase";
 import type { UpdateMosqueStatusUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueStatusUseCase";
 import type { VerifyCustomDomainUseCase } from "@/modules/mosques/application/usecases/VerifyCustomDomainUseCase";
 import {
+  requestSubscriptionUpgradeSchema,
   setCustomDomainSchema,
   updateMosqueProfileSchema,
   updateMosqueStatusSchema,
@@ -29,6 +32,8 @@ export interface MosqueUseCases {
   setCustomDomainUseCase?: SetCustomDomainUseCase;
   verifyCustomDomainUseCase?: VerifyCustomDomainUseCase;
   removeCustomDomainUseCase?: RemoveCustomDomainUseCase;
+  getAdoptionStatsUseCase?: GetAdoptionStatsUseCase;
+  requestSubscriptionUpgradeUseCase?: RequestSubscriptionUpgradeUseCase;
 }
 
 export class MosqueController extends BaseController {
@@ -262,6 +267,63 @@ export class MosqueController extends BaseController {
     const result = await this.useCases.syncMosquesUseCase.execute({ context });
     return HttpResultHandler.fromResult(result, {
       message: "Sinkronisasi data masjid berhasil",
+    });
+  }
+
+  public async getAdoptionStats(_req: Request): Promise<Response> {
+    if (!this.useCases.getAdoptionStatsUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan statistik adopsi wilayah belum dikonfigurasi", {
+          code: "ERR_ADOPTION_STATS_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const platformGuard = assertPlatformAccess(context, [
+      "SUPER_ADMIN",
+      "ADMIN_LTMNU",
+    ]);
+    if (platformGuard.isFailure) {
+      return HttpResultHandler.fromError(platformGuard.getError());
+    }
+
+    const result = await this.useCases.getAdoptionStatsUseCase.execute({
+      context,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Statistik adopsi wilayah berhasil diambil",
+    });
+  }
+
+  public async requestSubscriptionUpgrade(req: Request): Promise<Response> {
+    if (!this.useCases.requestSubscriptionUpgradeUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan pengajuan upgrade belum dikonfigurasi", {
+          code: "ERR_SUBSCRIPTION_UPGRADE_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const parsed = await parseRequestBody(
+      req,
+      requestSubscriptionUpgradeSchema,
+    );
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const result =
+      await this.useCases.requestSubscriptionUpgradeUseCase.execute({
+        context,
+        dto: parsed.getValue(),
+      });
+    return HttpResultHandler.fromResult(result, {
+      message: "Pengajuan upgrade paket langganan berhasil dikirim",
+      status: 201,
     });
   }
 }

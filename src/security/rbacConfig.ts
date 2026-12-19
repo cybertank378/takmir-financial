@@ -28,9 +28,24 @@ const READ_ONLY_ROLE_SET: ReadonlySet<string> = new Set([
   UserRole.PENGAWAS,
 ]);
 
+const PLATFORM_ROLE_ALIASES: ReadonlyMap<string, RbacRole> = new Map([
+  ["SUPER_ADMIN", "SUPER_ADMIN"],
+  ["ADMIN_LTMNU", "ADMIN_LTMNU"],
+  ["LTMNU_ADMIN", "ADMIN_LTMNU"],
+  ["ADMIN LTMNU", "ADMIN_LTMNU"],
+  ["LTMNU ADMIN", "ADMIN_LTMNU"],
+]);
+
+export function normalizePlatformOrTenantRole(role?: string | null): string {
+  if (!role) return "";
+  const upper = role.trim().toUpperCase();
+  return PLATFORM_ROLE_ALIASES.get(upper) ?? upper;
+}
+
 export function isPlatformRole(role?: string | null): boolean {
-  if (!role) return false;
-  return PLATFORM_ROLE_SET.has(role.trim().toUpperCase());
+  const normalized = normalizePlatformOrTenantRole(role);
+  if (!normalized) return false;
+  return PLATFORM_ROLE_SET.has(normalized);
 }
 
 export function isTenantRole(role?: string | null): boolean {
@@ -81,6 +96,7 @@ const OWNER_PERMISSIONS: readonly Permission[] = [
   Permissions.JOURNALS_APPROVE,
   Permissions.JOURNALS_REVERSE,
   Permissions.PERIODS_CLOSE,
+  Permissions.RECONCILIATION_MANAGE,
   Permissions.DONATIONS_READ,
   Permissions.DONATIONS_MANAGE,
   Permissions.REPORTS_READ,
@@ -102,6 +118,7 @@ const TREASURER_PERMISSIONS: readonly Permission[] = [
   Permissions.JOURNALS_READ,
   Permissions.JOURNALS_CREATE,
   Permissions.JOURNALS_REVERSE,
+  Permissions.RECONCILIATION_MANAGE,
   Permissions.DONATIONS_READ,
   Permissions.DONATIONS_MANAGE,
   Permissions.REPORTS_READ,
@@ -126,7 +143,6 @@ const STAFF_PERMISSIONS: readonly Permission[] = [
   Permissions.FUNDS_READ,
   Permissions.ACCOUNTS_READ,
   Permissions.JOURNALS_READ,
-  Permissions.JOURNALS_CREATE,
   Permissions.DONATIONS_READ,
   Permissions.REPORTS_READ,
   Permissions.MOSQUES_READ,

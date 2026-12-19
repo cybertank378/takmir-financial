@@ -8,20 +8,28 @@ import { RouteParamHelper } from "@/core/utils/RouteParamHelper";
 import { IDEMPOTENCY_KEY_HEADER } from "@/libs/constants/app";
 import type { CreateCampaignUseCase } from "@/modules/donations/application/usecases/CreateCampaignUseCase";
 import type { CreateDonationCheckoutUseCase } from "@/modules/donations/application/usecases/CreateDonationCheckoutUseCase";
+import type { CreatePledgeUseCase } from "@/modules/donations/application/usecases/CreatePledgeUseCase";
+import type { GetDonationReceiptUseCase } from "@/modules/donations/application/usecases/GetDonationReceiptUseCase";
 import type { GetDonationStatusUseCase } from "@/modules/donations/application/usecases/GetDonationStatusUseCase";
 import type { PaginateCampaignsUseCase } from "@/modules/donations/application/usecases/PaginateCampaignsUseCase";
 import type { PaginateDonationsUseCase } from "@/modules/donations/application/usecases/PaginateDonationsUseCase";
+import type { PaginatePledgesUseCase } from "@/modules/donations/application/usecases/PaginatePledgesUseCase";
 import type { UpdateCampaignStatusUseCase } from "@/modules/donations/application/usecases/UpdateCampaignStatusUseCase";
 import type { CampaignStatus } from "@/modules/donations/domain/entities/CampaignEntity";
 import type {
   DonationPaymentMethod,
   DonationStatus,
 } from "@/modules/donations/domain/entities/DonationEntity";
+import type {
+  PledgeFrequency,
+  PledgeStatus,
+} from "@/modules/donations/domain/entities/PledgeEntity";
 import type { IDonationRepository } from "@/modules/donations/domain/interfaces/IDonationRepository";
 import { CampaignMapper } from "@/modules/donations/domain/mappers/CampaignMapper";
 import {
   createCampaignSchema,
   createDonationCheckoutSchema,
+  createPledgeSchema,
   updateCampaignStatusSchema,
 } from "@/modules/donations/infrastructure/validators/donation.validator";
 import { getAuthContext } from "@/security/AuthContext";
@@ -34,6 +42,9 @@ export interface DonationUseCases {
   paginateDonationsUseCase: PaginateDonationsUseCase;
   createDonationCheckoutUseCase: CreateDonationCheckoutUseCase;
   getDonationStatusUseCase: GetDonationStatusUseCase;
+  getDonationReceiptUseCase?: GetDonationReceiptUseCase;
+  createPledgeUseCase?: CreatePledgeUseCase;
+  paginatePledgesUseCase?: PaginatePledgesUseCase;
   donationRepository: IDonationRepository;
 }
 
@@ -222,6 +233,115 @@ export class DonationController extends BaseController {
     });
     return HttpResultHandler.fromResult(result, {
       message: "Status transaksi donasi berhasil diambil",
+    });
+  }
+
+  public async getDonationReceipt(
+    _req: Request,
+    params: Record<string, string | string[] | undefined>,
+  ): Promise<Response> {
+    const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "GET");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
+    const idParam = RouteParamHelper.getUuidParam(params, "id");
+    if (idParam.isFailure) {
+      return HttpResultHandler.fromError(idParam.getError());
+    }
+
+    if (!this.useCases.getDonationReceiptUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan kwitansi donasi belum dikonfigurasi", {
+          code: "ERR_NOT_CONFIGURED",
+          statusCode: 500,
+        }),
+      );
+    }
+
+    const result = await this.useCases.getDonationReceiptUseCase.execute({
+      context,
+      donationId: idParam.getValue(),
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Kwitansi donasi berhasil diambil",
+    });
+  }
+
+  public async paginatePledges(req: Request): Promise<Response> {
+    const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "GET");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
+    if (!this.useCases.paginatePledgesUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan ikrar donasi belum dikonfigurasi", {
+          code: "ERR_NOT_CONFIGURED",
+          statusCode: 500,
+        }),
+      );
+    }
+
+    const parsed = parseQueryParams(req.url);
+    const result = await this.useCases.paginatePledgesUseCase.execute({
+      context,
+      query: {
+        page: parsed.page,
+        limit: parsed.limit,
+        sortBy: parsed.sortBy,
+        sortOrder: parsed.sortOrder,
+        search: parsed.search,
+        campaignId: parsed.filters.campaignId,
+        frequency: parsed.filters.frequency as PledgeFrequency | undefined,
+        status: parsed.filters.status as PledgeStatus | undefined,
+      },
+    });
+
+    if (result.isFailure) {
+      return HttpResultHandler.fromError(result.getError());
+    }
+
+    const paginated = result.getValue();
+    return HttpResultHandler.paginated(paginated.items, paginated.pagination, {
+      message: "Daftar ikrar donatur berhasil diambil",
+    });
+  }
+
+  public async createPledge(req: Request): Promise<Response> {
+    const context = await getAuthContext();
+    const access = assertTenantAutonomousAccess(context, "POST");
+    if (access.isFailure) {
+      return HttpResultHandler.fromError(access.getError());
+    }
+
+    if (!this.useCases.createPledgeUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan ikrar donasi belum dikonfigurasi", {
+          code: "ERR_NOT_CONFIGURED",
+          statusCode: 500,
+        }),
+      );
+    }
+
+    const parsed = await parseRequestBody(req, createPledgeSchema);
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const idempotencyKey =
+      req.headers.get(IDEMPOTENCY_KEY_HEADER)?.trim() || undefined;
+
+    const result = await this.useCases.createPledgeUseCase.execute({
+      context,
+      dto: parsed.getValue(),
+      idempotencyKey,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Ikrar donasi rutin berhasil dicatat",
+      status: 201,
     });
   }
 }

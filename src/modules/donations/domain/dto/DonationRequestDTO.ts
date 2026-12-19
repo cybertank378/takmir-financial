@@ -4,6 +4,10 @@ import type {
   DonationPaymentMethod,
   DonationStatus,
 } from "@/modules/donations/domain/entities/DonationEntity";
+import type {
+  PledgeFrequency,
+  PledgeStatus,
+} from "@/modules/donations/domain/entities/PledgeEntity";
 
 export interface PaginateCampaignsQueryDTO extends PaginationQueryDTO {
   status?: CampaignStatus;
@@ -39,4 +43,24 @@ export interface CreateDonationCheckoutRequestDTO {
   paymentMethod: DonationPaymentMethod;
   donorEmail?: string;
   donorPhone?: string;
+}
+
+export interface CreatePledgeRequestDTO {
+  campaignId: string;
+  donorName: string;
+  donorContact?: string | null;
+  amount: number;
+  frequency: PledgeFrequency;
+  nextDueDate: string;
+}
+
+export interface PaginatePledgesQueryDTO extends PaginationQueryDTO {
+  campaignId?: string;
+  frequency?: PledgeFrequency;
+  status?: PledgeStatus;
+}
+
+export interface GetDonorAnnualSummaryQueryDTO {
+  donorName: string;
+  year: number;
 }

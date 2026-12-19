@@ -5,6 +5,7 @@ import type {
   FridayCashReportDTO,
   Isak35ActivityReportDTO,
   Isak35PositionReportDTO,
+  RamadanDailyReportDTO,
   ReportExportQueryDTO,
   ReportPeriodQueryDTO,
 } from "@/modules/reports/domain/dto/ReportDTO";
@@ -93,6 +94,33 @@ export function useReportApi() {
     [],
   );
 
+  const getRamadanDailyReport = useCallback(
+    async (date: string, hijriOffset = 0): Promise<RamadanDailyReportDTO> => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const sp = new URLSearchParams({
+          date,
+          hijri_offset: String(hijriOffset),
+        });
+        const res = await api.get<RamadanDailyReportDTO>(
+          `/api/reports/ramadan-daily?${sp.toString()}`,
+        );
+        return res.data;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat Laporan Kas Harian Ramadan";
+        setError(msg);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
   const buildExportUrl = useCallback((query: ReportExportQueryDTO): string => {
     const sp = new URLSearchParams();
     sp.set("startDate", query.startDate);
@@ -111,6 +139,7 @@ export function useReportApi() {
     getFridayCashReport,
     getIsak35PositionReport,
     getIsak35ActivityReport,
+    getRamadanDailyReport,
     buildExportUrl,
   };
 }

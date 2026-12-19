@@ -7,12 +7,14 @@ import { TENANT_SLUG_HEADER } from "@/libs/constants/app";
 import { getRequestContext } from "@/libs/requestContext";
 import type { ExportPublicCashCsvUseCase } from "@/modules/public-portal/application/usecases/ExportPublicCashCsvUseCase";
 import type { GetPublicDashboardUseCase } from "@/modules/public-portal/application/usecases/GetPublicDashboardUseCase";
+import type { GetPublicPrayerTimesUseCase } from "@/modules/public-portal/application/usecases/GetPublicPrayerTimesUseCase";
 import type { PaginatePublicDirectoryUseCase } from "@/modules/public-portal/application/usecases/PaginatePublicDirectoryUseCase";
 
 export interface PublicPortalUseCases {
   getPublicDashboardUseCase: GetPublicDashboardUseCase;
   paginatePublicDirectoryUseCase: PaginatePublicDirectoryUseCase;
   exportPublicCashCsvUseCase: ExportPublicCashCsvUseCase;
+  getPublicPrayerTimesUseCase?: GetPublicPrayerTimesUseCase;
 }
 
 function resolvePublicSlug(req: Request): string {
@@ -44,12 +46,17 @@ export class PublicPortalController extends BaseController {
 
   public async paginateDirectory(req: Request): Promise<Response> {
     const parsed = parseQueryParams(req.url);
+    const sp = new URL(req.url).searchParams;
+    const mosqueType = sp.get("mosqueType") ?? parsed.filters.mosqueType;
+    const district = sp.get("district") ?? parsed.filters.district;
     const result = await this.useCases.paginatePublicDirectoryUseCase.execute({
       query: {
         page: parsed.page,
         limit: parsed.limit,
         search: parsed.search,
         regionCode: parsed.filters.regionCode,
+        ...(mosqueType ? { mosqueType } : {}),
+        ...(district ? { district } : {}),
       },
     });
 
@@ -81,6 +88,31 @@ export class PublicPortalController extends BaseController {
         "Content-Disposition": `attachment; filename="${safeName}"`,
         "Cache-Control": "public, max-age=60",
       },
+    });
+  }
+
+  public async getPrayerTimes(req: Request): Promise<Response> {
+    const sp = new URL(req.url).searchParams;
+    const slug = sp.get("slug")?.trim() || undefined;
+    const date = sp.get("date")?.trim() || undefined;
+
+    if (!this.useCases.getPublicPrayerTimesUseCase) {
+      const { NextPrayerCalculator } = await import(
+        "@/modules/public-portal/domain/services/NextPrayerCalculator"
+      );
+      const { Result } = await import("@/core/base/Result");
+      return HttpResultHandler.fromResult(
+        Result.ok(NextPrayerCalculator.buildFallbackSchedule(date)),
+        { message: "Jadwal sholat Kemenag RI berhasil diambil" },
+      );
+    }
+
+    const result = await this.useCases.getPublicPrayerTimesUseCase.execute({
+      slug,
+      date,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Jadwal sholat Kemenag RI berhasil diambil",
     });
   }
 }

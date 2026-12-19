@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { JournalEntryResponseDTO } from "@/modules/journals/domain/dto/JournalResponseDTO";
 import { useJournalApi } from "@/modules/journals/presentation/hooks/useJournalApi";
 import { JournalDetailCard } from "@/sections/journals/molecules/JournalDetailCard";
+import { RejectJournalModal } from "@/sections/journals/molecules/RejectJournalModal";
 import type { RbacRole } from "@/security/rbacConfig";
 import { PROTECTED_ROUTES } from "@/shared/constants/routes";
 import { Button } from "@/shared-ui/components/Button";
@@ -22,9 +23,12 @@ export interface JournalDetailViewProps {
 }
 
 export function JournalDetailView({ id, role }: JournalDetailViewProps) {
-  const { getById, approve, reverse, isLoading } = useJournalApi();
+  const { getById, approve, rejectJournal, reverse, isLoading } =
+    useJournalApi();
   const [entry, setEntry] = useState<JournalEntryResponseDTO | null>(null);
   const [isApproving, setIsApproving] = useState(false);
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [isRejecting, setIsRejecting] = useState(false);
   const [reverseModalOpen, setReverseModalOpen] = useState(false);
   const [reverseReason, setReverseReason] = useState("");
   const [reverseError, setReverseError] = useState<string | undefined>();
@@ -61,6 +65,23 @@ export function JournalDetailView({ id, role }: JournalDetailViewProps) {
       );
     } finally {
       setIsApproving(false);
+    }
+  };
+
+  const handleConfirmReject = async (reason: string) => {
+    if (!entry) return;
+    setIsRejecting(true);
+    try {
+      const updated = await rejectJournal(entry.id, reason);
+      setEntry(updated);
+      setRejectModalOpen(false);
+      showSuccessToast(`Transaksi ${updated.entryNumber} ditolak.`);
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal menolak transaksi.",
+      );
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -114,17 +135,29 @@ export function JournalDetailView({ id, role }: JournalDetailViewProps) {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {showApprove ? (
-            <Button
-              type="button"
-              variant="filled"
-              color="primary"
-              loading={isApproving}
-              leftIcon={<CheckCircle2 className="h-4 w-4" />}
-              onClick={() => void handleApprove()}
-              className="min-h-11 w-full sm:w-auto"
-            >
-              Approve Transaksi
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="filled"
+                color="primary"
+                loading={isApproving}
+                leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                onClick={() => void handleApprove()}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                Approve Transaksi
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                color="error"
+                leftIcon={<XCircle className="h-4 w-4" />}
+                onClick={() => setRejectModalOpen(true)}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                Tolak
+              </Button>
+            </>
           ) : null}
 
           {showReverse ? (
@@ -162,6 +195,15 @@ export function JournalDetailView({ id, role }: JournalDetailViewProps) {
           />
         </Card>
       )}
+
+      <RejectJournalModal
+        open={rejectModalOpen}
+        entryNumber={entry?.entryNumber}
+        description={entry?.description}
+        isSubmitting={isRejecting}
+        onClose={() => setRejectModalOpen(false)}
+        onConfirm={handleConfirmReject}
+      />
 
       <Modal
         open={reverseModalOpen}

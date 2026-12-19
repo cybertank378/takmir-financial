@@ -1,7 +1,8 @@
 "use client";
 
-import { BadgeCheck, Building2, Clock3, Globe } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { BadgeCheck, Clock3, Globe } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ApiResponse } from "@/core/types/ApiResponse";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { DashboardKpiCard } from "@/sections/dashboard/atoms/DashboardKpiCard";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/sections/dashboard/molecules/MicroservicesHealthCard";
 import { PlatformGrowthChartCard } from "@/sections/dashboard/molecules/PlatformGrowthChartCard";
 import { MosqueDirectoryView } from "@/sections/mosques/organisms/MosqueDirectoryView";
+import { MasjidIcon } from "@/shared-ui/components/Icons";
 import Skeleton from "@/shared-ui/components/Skeleton";
 import type { TrendAreaDataPoint } from "@/shared-ui/components/TrendAreaChart";
 
@@ -22,95 +24,67 @@ export interface SuperAdminDashboardViewProps {
 const DEFAULT_BASE_DOMAIN =
   process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com";
 
-const GROWTH_TREND_DATA: readonly TrendAreaDataPoint[] = [
-  {
-    label: "Jul",
-    value: 14,
-    formattedValue: "14 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "6 Tenant",
-  },
-  {
-    label: "Agu",
-    value: 17,
-    formattedValue: "17 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "8 Tenant",
-  },
-  {
-    label: "Sep",
-    value: 19,
-    formattedValue: "19 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "10 Tenant",
-  },
-  {
-    label: "Okt",
-    value: 21,
-    formattedValue: "21 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "12 Tenant",
-  },
-  {
-    label: "Nov",
-    value: 23,
-    formattedValue: "23 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "14 Tenant",
-  },
-  {
-    label: "Des",
-    value: 26,
-    formattedValue: "26 Tenant Aktif",
-    secondaryLabel: "Berlangganan",
-    secondaryValue: "17 Tenant",
-  },
-];
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
 
-const MICROSERVICES_HEALTH: readonly MicroserviceHealthItem[] = [
-  {
-    name: "API Gateway",
-    status: "healthy",
-    uptimePercent: "99.98%",
-    latencyMs: 14,
-  },
-  {
-    name: "Tenant & IAM Service",
-    status: "healthy",
-    uptimePercent: "99.96%",
-    latencyMs: 19,
-  },
-  {
-    name: "Ledger Service",
-    status: "healthy",
-    uptimePercent: "99.99%",
-    latencyMs: 22,
-  },
-  {
-    name: "Donation Service",
-    status: "healthy",
-    uptimePercent: "99.95%",
-    latencyMs: 26,
-  },
-  {
-    name: "Audit & Notification",
-    status: "healthy",
-    uptimePercent: "99.92%",
-    latencyMs: 18,
-  },
-  {
-    name: "NATS JetStream",
-    status: "healthy",
-    uptimePercent: "100.00%",
-    latencyMs: 4,
-  },
-  {
-    name: "PostgreSQL RLS",
-    status: "healthy",
-    uptimePercent: "99.99%",
-    latencyMs: 7,
-  },
-];
+function buildDynamicGrowthTrend(
+  tenants: readonly MosqueResponseDTO[],
+): readonly TrendAreaDataPoint[] {
+  const now = new Date();
+  const buckets: TrendAreaDataPoint[] = [];
+
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const bucketDate = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const monthEnd = new Date(
+      bucketDate.getFullYear(),
+      bucketDate.getMonth() + 1,
+      0,
+      23,
+      59,
+      59,
+    );
+    const label = MONTH_LABELS[bucketDate.getMonth()] ?? "Bln";
+
+    const activeUpToMonth = tenants.filter((t) => {
+      if (t.status.toUpperCase() !== "ACTIVE") return false;
+      const created = t.createdAt ? Date.parse(t.createdAt) : Number.NaN;
+      return Number.isNaN(created) || created <= monthEnd.getTime();
+    }).length;
+
+    const subscribedUpToMonth = tenants.filter((t) => {
+      if (
+        t.status.toUpperCase() !== "ACTIVE" ||
+        t.subscriptionStatus.toUpperCase() !== "ACTIVE"
+      ) {
+        return false;
+      }
+      const created = t.createdAt ? Date.parse(t.createdAt) : Number.NaN;
+      return Number.isNaN(created) || created <= monthEnd.getTime();
+    }).length;
+
+    buckets.push({
+      label,
+      value: activeUpToMonth,
+      formattedValue: `${activeUpToMonth} Tenant Aktif`,
+      secondaryLabel: "Berlangganan",
+      secondaryValue: `${subscribedUpToMonth} Tenant`,
+    });
+  }
+
+  return buckets;
+}
 
 export function SuperAdminDashboardView({
   isLoading = false,
@@ -123,6 +97,56 @@ export function SuperAdminDashboardView({
   const [totalTenants, setTotalTenants] = useState<number>(
     initialMosques?.length ?? 0,
   );
+  const [liveServices, setLiveServices] = useState<
+    readonly MicroserviceHealthItem[]
+  >([]);
+  const [isHealthLoading, setIsHealthLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadHealth = async () => {
+      try {
+        const res = await fetch("/api/monitoring/health", {
+          method: "GET",
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as ApiResponse<{
+          services?: Array<{
+            id?: string;
+            name: string;
+            status: string;
+            uptime: string;
+            latencyMs: number;
+          }>;
+        }>;
+        if (active && json.success && json.data?.services?.length) {
+          setLiveServices(
+            json.data.services.map((svc, idx) => ({
+              id: svc.id ?? `${svc.name}-${idx}`,
+              name: svc.name,
+              status:
+                svc.status.toUpperCase() === "HEALTHY" ||
+                svc.status.toUpperCase() === "OK"
+                  ? "healthy"
+                  : "degraded",
+              uptimePercent: svc.uptime,
+              latencyMs: svc.latencyMs,
+            })),
+          );
+        }
+      } catch {
+        // Biarkan kosong agar EmptyState tampil tanpa data statis palsu
+      } finally {
+        if (active) setIsHealthLoading(false);
+      }
+    };
+    void loadHealth();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleTenantsLoaded = useCallback(
     (items: readonly MosqueResponseDTO[], total: number) => {
@@ -152,6 +176,10 @@ export function SuperAdminDashboardView({
   const pendingCount = useMemo(
     () =>
       liveTenants.filter((t) => t.status.toUpperCase() === "PENDING").length,
+    [liveTenants],
+  );
+  const growthTrendData = useMemo(
+    () => buildDynamicGrowthTrend(liveTenants),
     [liveTenants],
   );
 
@@ -192,7 +220,7 @@ export function SuperAdminDashboardView({
           value={activeCount}
           badgeText={`Dari ${totalTenants} total tenant`}
           badgeColor="success"
-          icon={Building2}
+          icon={MasjidIcon}
         />
         <DashboardKpiCard
           label="Berlangganan Keuangan Aktif"
@@ -224,10 +252,13 @@ export function SuperAdminDashboardView({
         className="grid grid-cols-1 gap-4 lg:grid-cols-12"
       >
         <div className="min-w-0 lg:col-span-7">
-          <PlatformGrowthChartCard data={GROWTH_TREND_DATA} />
+          <PlatformGrowthChartCard data={growthTrendData} />
         </div>
         <div className="min-w-0 lg:col-span-5">
-          <MicroservicesHealthCard services={MICROSERVICES_HEALTH} />
+          <MicroservicesHealthCard
+            services={liveServices}
+            isLoading={isHealthLoading}
+          />
         </div>
       </section>
 

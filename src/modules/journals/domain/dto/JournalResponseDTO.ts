@@ -21,6 +21,7 @@ export interface JournalEntryResponseDTO {
   status: JournalEntryStatus;
   receiptDocumentId?: string | null;
   reversedEntryId?: string | null;
+  rejectionReason?: string | null;
   totalAmount: number;
   formattedTotalAmount: string;
   lines: JournalLineResponseDTO[];
@@ -31,6 +32,16 @@ export interface CloseFiscalPeriodResponseDTO {
   month: number;
   closedAt: string;
   status: string;
+}
+
+export interface FiscalPeriodDTO {
+  id: string;
+  year: number;
+  month: number;
+  status: "OPEN" | "CLOSED";
+  closedAt: string | null;
+  closedBy: string | null;
+  notes: string | null;
 }
 
 export interface BackendJournalLinePayload {
@@ -58,5 +69,7 @@ export interface BackendJournalPayload {
   receiptDocumentId?: string | null;
   reversed_entry_id?: string | null;
   reversedEntryId?: string | null;
+  rejection_reason?: string | null;
+  rejectionReason?: string | null;
   lines?: BackendJournalLinePayload[];
 }

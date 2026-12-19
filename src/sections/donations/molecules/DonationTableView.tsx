@@ -1,8 +1,10 @@
 "use client";
 
+import { Receipt } from "lucide-react";
 import type { DonationResponseDTO } from "@/modules/donations/domain/dto/DonationResponseDTO";
 import type { DonationStatus } from "@/modules/donations/domain/entities/DonationEntity";
 import { Badge } from "@/shared-ui/components/Badge";
+import { Button } from "@/shared-ui/components/Button";
 import { EmptyState } from "@/shared-ui/components/EmptyState";
 import Skeleton from "@/shared-ui/components/Skeleton";
 import {
@@ -21,6 +23,7 @@ import {
 export interface DonationTableViewProps {
   readonly items: readonly DonationResponseDTO[];
   readonly isLoading: boolean;
+  readonly onOpenReceipt?: (donation: DonationResponseDTO) => void;
 }
 
 const STATUS_META: Record<
@@ -36,6 +39,7 @@ const STATUS_META: Record<
 export function DonationTableView({
   items,
   isLoading,
+  onOpenReceipt,
 }: DonationTableViewProps) {
   if (isLoading) {
     return (
@@ -65,6 +69,9 @@ export function DonationTableView({
           <TableHeaderCell align="right">Nominal</TableHeaderCell>
           <TableHeaderCell>Status</TableHeaderCell>
           <TableHeaderCell>Waktu Bayar</TableHeaderCell>
+          {onOpenReceipt ? (
+            <TableHeaderCell align="right">Kwitansi</TableHeaderCell>
+          ) : null}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -103,6 +110,24 @@ export function DonationTableView({
                   ? new Date(donation.paidAt).toLocaleString("id-ID")
                   : "—"}
               </TableCell>
+              {onOpenReceipt ? (
+                <TableCell align="right" className="whitespace-nowrap">
+                  {donation.status === "PAID" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Receipt className="h-3.5 w-3.5" />}
+                      onClick={() => onOpenReceipt(donation)}
+                      className="min-h-11"
+                    >
+                      Kwitansi
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-slate-400">—</span>
+                  )}
+                </TableCell>
+              ) : null}
             </TableRow>
           );
         })}

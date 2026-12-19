@@ -65,3 +65,27 @@ export const createDonationCheckoutSchema = z.object({
   donorEmail: z.string().trim().email("Format email tidak valid").optional(),
   donorPhone: z.string().trim().min(8).max(20).optional(),
 });
+
+export const pledgeFrequencySchema = z.enum(["WEEKLY", "MONTHLY", "YEARLY"]);
+export const pledgeStatusSchema = z.enum(["ACTIVE", "PAUSED", "COMPLETED"]);
+
+export const createPledgeSchema = z.object({
+  campaignId: z.string().uuid("ID kampanye tidak valid"),
+  donorName: z
+    .string()
+    .trim()
+    .min(2, "Nama donatur minimal 2 karakter")
+    .max(120, "Nama donatur maksimal 120 karakter"),
+  donorContact: z.string().trim().max(120).nullable().optional(),
+  amount: z
+    .number()
+    .int("Nominal ikrar wajib bilangan bulat Rupiah")
+    .positive("Nominal ikrar harus lebih dari Rp 0"),
+  frequency: pledgeFrequencySchema,
+  nextDueDate: z
+    .string()
+    .trim()
+    .refine((val) => !Number.isNaN(Date.parse(val)), {
+      message: "Format tanggal jatuh tempo tidak valid",
+    }),
+});

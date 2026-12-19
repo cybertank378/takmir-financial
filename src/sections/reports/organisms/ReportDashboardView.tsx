@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, CalendarCheck, Scale } from "lucide-react";
+import { BarChart3, CalendarCheck, MoonStar, Scale } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { FundResponseDTO } from "@/modules/funds/domain/dto/FundResponseDTO";
 import { useFundsApi } from "@/modules/funds/presentation/hooks/useFundsApi";
@@ -8,12 +8,15 @@ import type {
   FridayCashReportDTO,
   Isak35ActivityReportDTO,
   Isak35PositionReportDTO,
+  RamadanDailyReportDTO,
   ReportType,
 } from "@/modules/reports/domain/dto/ReportDTO";
 import { useReportApi } from "@/modules/reports/presentation/hooks/useReportApi";
+import { ClosedPeriodsTableCard } from "@/sections/journals/molecules/ClosedPeriodsTableCard";
 import { FridayCashReportView } from "@/sections/reports/molecules/FridayCashReportView";
 import { Isak35ActivityTableView } from "@/sections/reports/molecules/Isak35ActivityTableView";
 import { Isak35PositionTableView } from "@/sections/reports/molecules/Isak35PositionTableView";
+import { RamadanDailyReportView } from "@/sections/reports/molecules/RamadanDailyReportView";
 import { ReportFilterBar } from "@/sections/reports/molecules/ReportFilterBar";
 import Tabs, { type TabItem } from "@/shared-ui/components/Tabs";
 import { showErrorToast } from "@/shared-ui/components/Toast";
@@ -34,6 +37,11 @@ const REPORT_TABS: readonly TabItem<ReportType>[] = [
     label: "Aktivitas (ISAK 35)",
     icon: <BarChart3 className="h-4 w-4" />,
   },
+  {
+    value: "ramadan",
+    label: "Harian Ramadan",
+    icon: <MoonStar className="h-4 w-4" />,
+  },
 ];
 
 function getInitialDateRange(): { startDate: string; endDate: string } {
@@ -52,6 +60,7 @@ export function ReportDashboardView() {
     getFridayCashReport,
     getIsak35PositionReport,
     getIsak35ActivityReport,
+    getRamadanDailyReport,
     buildExportUrl,
     isLoading,
   } = useReportApi();
@@ -59,6 +68,8 @@ export function ReportDashboardView() {
   const [activeTab, setActiveTab] = useState<ReportType>("friday");
   const [startDate, setStartDate] = useState(initialRange.startDate);
   const [endDate, setEndDate] = useState(initialRange.endDate);
+  const [ramadanDate, setRamadanDate] = useState(initialRange.endDate);
+  const [hijriOffset, setHijriOffset] = useState(0);
   const [fundId, setFundId] = useState("");
   const [funds, setFunds] = useState<readonly FundResponseDTO[]>([]);
 
@@ -69,6 +80,8 @@ export function ReportDashboardView() {
     useState<Isak35PositionReportDTO | null>(null);
   const [activityReport, setActivityReport] =
     useState<Isak35ActivityReportDTO | null>(null);
+  const [ramadanReport, setRamadanReport] =
+    useState<RamadanDailyReportDTO | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -96,8 +109,10 @@ export function ReportDashboardView() {
         setFridayReport(await getFridayCashReport(query));
       } else if (activeTab === "position") {
         setPositionReport(await getIsak35PositionReport(query));
-      } else {
+      } else if (activeTab === "activity") {
         setActivityReport(await getIsak35ActivityReport(query));
+      } else {
+        setRamadanReport(await getRamadanDailyReport(ramadanDate, hijriOffset));
       }
     } catch (err) {
       showErrorToast(
@@ -111,6 +126,9 @@ export function ReportDashboardView() {
     getFridayCashReport,
     getIsak35ActivityReport,
     getIsak35PositionReport,
+    getRamadanDailyReport,
+    hijriOffset,
+    ramadanDate,
     startDate,
   ]);
 
@@ -146,19 +164,21 @@ export function ReportDashboardView() {
         </p>
       </div>
 
-      <ReportFilterBar
-        startDate={startDate}
-        endDate={endDate}
-        fundId={fundId}
-        funds={funds}
-        isLoading={isLoading}
-        csvExportUrl={csvExportUrl}
-        pdfExportUrl={pdfExportUrl}
-        onStartDateChange={setStartDate}
-        onEndDateChange={setEndDate}
-        onFundIdChange={setFundId}
-        onRefresh={() => void loadActiveReport()}
-      />
+      {activeTab !== "ramadan" ? (
+        <ReportFilterBar
+          startDate={startDate}
+          endDate={endDate}
+          fundId={fundId}
+          funds={funds}
+          isLoading={isLoading}
+          csvExportUrl={csvExportUrl}
+          pdfExportUrl={pdfExportUrl}
+          onStartDateChange={setStartDate}
+          onEndDateChange={setEndDate}
+          onFundIdChange={setFundId}
+          onRefresh={() => void loadActiveReport()}
+        />
+      ) : null}
 
       <Tabs
         items={REPORT_TABS}
@@ -176,12 +196,24 @@ export function ReportDashboardView() {
           report={positionReport}
           isLoading={isLoading}
         />
-      ) : (
+      ) : activeTab === "activity" ? (
         <Isak35ActivityTableView
           report={activityReport}
           isLoading={isLoading}
         />
+      ) : (
+        <RamadanDailyReportView
+          report={ramadanReport}
+          isLoading={isLoading}
+          selectedDate={ramadanDate}
+          hijriOffset={hijriOffset}
+          onDateChange={setRamadanDate}
+          onHijriOffsetChange={setHijriOffset}
+          onRefresh={() => void loadActiveReport()}
+        />
       )}
+
+      <ClosedPeriodsTableCard />
     </div>
   );
 }

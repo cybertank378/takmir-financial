@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 import Badge, { type BadgeColor } from "@/shared-ui/components/Badge";
 import { Card } from "@/shared-ui/components/Card";
 
@@ -10,7 +11,7 @@ export interface DashboardKpiCardProps {
   readonly value: string | number;
   readonly badgeText: string;
   readonly badgeColor?: BadgeColor;
-  readonly icon: LucideIcon;
+  readonly icon: LucideIcon | ComponentType<{ className?: string }>;
   readonly tone?: "default" | "amber" | "emerald";
   readonly compactValue?: boolean;
 }

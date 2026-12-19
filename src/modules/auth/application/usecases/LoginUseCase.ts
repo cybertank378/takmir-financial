@@ -13,8 +13,12 @@ export class LoginUseCase extends BaseUseCase<LoginRequestDTO, AuthSession> {
   public async execute(
     input: LoginRequestDTO,
   ): Promise<Result<AuthSession, AppError>> {
+    const identifier = (input.identifier ?? input.email ?? "")
+      .trim()
+      .toLowerCase();
     return this.authRepository.login({
-      email: input.email.trim().toLowerCase(),
+      identifier,
+      email: identifier,
       password: input.password,
     });
   }

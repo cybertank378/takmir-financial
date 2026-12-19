@@ -3,6 +3,19 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null;
   }
 
+  // Jangan daftarkan Service Worker caching saat Next.js dev mode agar
+  // chunk JS Turbopack yang berubah tidak pernah disajikan stale dari cache.
+  if (process.env.NODE_ENV === "development") {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((reg) => reg.unregister()));
+      await clearPwaCaches();
+    } catch {
+      // Abaikan error unregister di lingkungan terbatas
+    }
+    return null;
+  }
+
   const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";

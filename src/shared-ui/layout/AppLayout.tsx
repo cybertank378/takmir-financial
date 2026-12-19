@@ -6,8 +6,10 @@ import { UserRole } from "@/libs/enums";
 import type { DomainUserRole } from "@/modules/users/domain/types/UserTypes";
 import { ROUTES } from "@/shared/constants/routes";
 import { registerServiceWorker } from "@/shared/lib/pwa/registerServiceWorker";
+import { DemoModeBanner } from "@/shared-ui/components/DemoModeBanner";
 import { OfflineIndicator } from "@/shared-ui/components/OfflineIndicator";
 import { PwaInstallBanner } from "@/shared-ui/components/PwaInstallBanner";
+import { TrialBanner } from "@/shared-ui/components/TrialBanner";
 import { AppMobileBottomNav } from "@/shared-ui/layout/AppMobileBottomNav";
 import AppSidebar, {
   type SidebarUserSummary,
@@ -21,8 +23,12 @@ interface AppLayoutProps {
   readonly role?: DomainUserRole;
   readonly hasMosque?: boolean;
   readonly canUseFinance?: boolean;
+  readonly planCode?: string | null;
+  readonly subscriptionStatus?: string | null;
+  readonly trialDaysRemaining?: number | null;
   readonly tenantName?: string | null;
   readonly tenantSlug?: string | null;
+  readonly isDemo?: boolean;
   readonly user?: SidebarUserSummary | null;
 }
 
@@ -31,8 +37,12 @@ export default function AppLayout({
   role = UserRole.PENGURUS_MASJID,
   hasMosque = false,
   canUseFinance = true,
+  planCode,
+  subscriptionStatus,
+  trialDaysRemaining,
   tenantName,
   tenantSlug,
+  isDemo = false,
   user,
 }: AppLayoutProps) {
   const pathname = usePathname();
@@ -112,6 +122,7 @@ export default function AppLayout({
         role={role}
         hasMosque={hasMosque}
         canUseFinance={canUseFinance}
+        tenantSlug={tenantSlug}
         user={user}
         mobileOpen={mobileOpen}
         onClose={handleCloseMobileSidebar}
@@ -132,7 +143,18 @@ export default function AppLayout({
           />
         </div>
 
+        <DemoModeBanner
+          isDemo={isDemo}
+          accountName={user?.name ?? user?.email ?? null}
+          role={role}
+        />
         <OfflineIndicator />
+        <TrialBanner
+          role={role}
+          planCode={planCode}
+          subscriptionStatus={subscriptionStatus}
+          trialDaysRemaining={trialDaysRemaining}
+        />
         <PwaInstallBanner />
 
         {/* SCROLLABLE CONTENT */}

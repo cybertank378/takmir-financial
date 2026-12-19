@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Eye, RotateCcw } from "lucide-react";
+import { CheckCircle2, Eye, RotateCcw, Send, XCircle } from "lucide-react";
 import Link from "next/link";
 import type { JournalEntryResponseDTO } from "@/modules/journals/domain/dto/JournalResponseDTO";
 import type { JournalEntryStatus } from "@/modules/journals/domain/entities/JournalEntryEntity";
@@ -26,9 +26,13 @@ export interface JournalTableViewProps {
   readonly isLoading: boolean;
   readonly canApprove: boolean;
   readonly canReverse: boolean;
+  readonly canSubmitDraft?: boolean;
   readonly onApprove: (entry: JournalEntryResponseDTO) => void;
+  readonly onRequestReject?: (entry: JournalEntryResponseDTO) => void;
+  readonly onSubmitDraft?: (entry: JournalEntryResponseDTO) => void;
   readonly onRequestReverse: (entry: JournalEntryResponseDTO) => void;
   readonly approvingId?: string | null;
+  readonly submittingDraftId?: string | null;
 }
 
 const STATUS_META: Record<
@@ -55,9 +59,13 @@ export function JournalTableView({
   isLoading,
   canApprove,
   canReverse,
+  canSubmitDraft = false,
   onApprove,
+  onRequestReject,
+  onSubmitDraft,
   onRequestReverse,
   approvingId,
+  submittingDraftId,
 }: JournalTableViewProps) {
   if (isLoading) {
     return (
@@ -145,19 +153,51 @@ export function JournalTableView({
                     </Button>
                   </Link>
 
-                  {showApprove ? (
+                  {canSubmitDraft &&
+                  onSubmitDraft &&
+                  entry.status === "DRAFT" ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="filled"
                       color="primary"
-                      loading={approvingId === entry.id}
-                      leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                      onClick={() => onApprove(entry)}
+                      loading={submittingDraftId === entry.id}
+                      leftIcon={<Send className="h-3.5 w-3.5" />}
+                      onClick={() => onSubmitDraft(entry)}
                       className="min-h-11 sm:min-h-9"
                     >
-                      Approve
+                      Ajukan / Posting Draft
                     </Button>
+                  ) : null}
+
+                  {showApprove ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="filled"
+                        color="primary"
+                        loading={approvingId === entry.id}
+                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                        onClick={() => onApprove(entry)}
+                        className="min-h-11 sm:min-h-9"
+                      >
+                        Approve
+                      </Button>
+                      {onRequestReject ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          color="error"
+                          leftIcon={<XCircle className="h-3.5 w-3.5" />}
+                          onClick={() => onRequestReject(entry)}
+                          className="min-h-11 sm:min-h-9"
+                        >
+                          Tolak
+                        </Button>
+                      ) : null}
+                    </>
                   ) : null}
 
                   {showReverse ? (

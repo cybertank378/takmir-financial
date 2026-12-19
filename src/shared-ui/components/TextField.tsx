@@ -26,8 +26,8 @@ interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   size?: Size;
   error?: boolean | string;
   success?: boolean;
-  leftIcon?: LucideIcon;
-  rightIcon?: LucideIcon;
+  leftIcon?: LucideIcon | React.ComponentType<{ className?: string }>;
+  rightIcon?: LucideIcon | React.ComponentType<{ className?: string }>;
   onRightIconClick?: () => void;
   enablePasswordToggle?: boolean;
   maxLengthValue?: number;
@@ -140,9 +140,9 @@ const TextField = forwardRef<HTMLInputElement, Props>(
                 "border-green-500 focus:ring-2 focus:ring-green-200",
               !finalError &&
                 !success &&
-                "border-gray-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200",
+                "border-gray-300 focus:border-[var(--color-primary-600)] focus:ring-2 focus:ring-emerald-500/20",
               LeftIcon && "pl-9",
-              (RightIcon || (enablePasswordToggle && isPassword)) && "pr-9",
+              (RightIcon || (enablePasswordToggle && isPassword)) && "pr-11",
               disabled && "bg-gray-100 text-gray-400 cursor-not-allowed",
               className,
             )}
@@ -153,7 +153,10 @@ const TextField = forwardRef<HTMLInputElement, Props>(
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 text-gray-400 hover:text-gray-600 cursor-pointer"
+              aria-label={
+                showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+              }
+              className="absolute right-1.5 flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-md text-gray-400 hover:text-gray-600"
               tabIndex={-1}
             >
               <ToggleIcon size={18} />

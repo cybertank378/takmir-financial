@@ -32,7 +32,7 @@ describe("PWA Core, Hooks, & Components (Triple-A)", () => {
     const m = manifest();
 
     // Assert
-    expect(m.name).toContain("MasjidFin");
+    expect(m.name).toContain("TakmirAmanah");
     expect(m.display).toBe("standalone");
     expect(m.orientation).toBe("any");
     expect(m.theme_color).toBe("#059669");
@@ -55,7 +55,7 @@ describe("PWA Core, Hooks, & Components (Triple-A)", () => {
     });
     Object.defineProperty(window, "caches", {
       value: {
-        keys: vi.fn(async () => ["masjidfin-static-v1"]),
+        keys: vi.fn(async () => ["takmir-amanah-shell-v1"]),
         delete: deleteCacheMock,
       },
       configurable: true,
@@ -71,7 +71,7 @@ describe("PWA Core, Hooks, & Components (Triple-A)", () => {
     expect(postMessageMock).toHaveBeenCalledWith({
       type: "CLEAR_ALL_CACHES",
     });
-    expect(deleteCacheMock).toHaveBeenCalledWith("masjidfin-static-v1");
+    expect(deleteCacheMock).toHaveBeenCalledWith("takmir-amanah-shell-v1");
   });
 
   it("tracks online/offline state in useNetworkStatus & OfflineIndicator", () => {
@@ -110,7 +110,7 @@ describe("PWA Core, Hooks, & Components (Triple-A)", () => {
   it("shows PwaInstallBanner on beforeinstallprompt and dismisses for 7 days", () => {
     // Arrange
     render(<PwaInstallBanner />);
-    expect(screen.queryByText(/Pasang MasjidFin/i)).toBeNull();
+    expect(screen.queryByText(/Pasang TakmirAmanah/i)).toBeNull();
 
     // Act: fire beforeinstallprompt
     const promptEvent = Object.assign(new Event("beforeinstallprompt"), {
@@ -123,16 +123,20 @@ describe("PWA Core, Hooks, & Components (Triple-A)", () => {
     });
 
     // Assert banner visible
-    expect(screen.getByText(/Pasang MasjidFin di Layar Utama/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Pasang TakmirAmanah di Layar Utama/i),
+    ).toBeTruthy();
     expect(screen.getByText("Pasang Aplikasi")).toBeTruthy();
 
     // Act: dismiss banner
     fireEvent.click(screen.getByLabelText("Tutup banner pemasangan"));
 
     // Assert dismissed & persisted
-    expect(screen.queryByText(/Pasang MasjidFin di Layar Utama/i)).toBeNull();
     expect(
-      window.localStorage.getItem("masjidfin_pwa_install_dismissed_at"),
+      screen.queryByText(/Pasang TakmirAmanah di Layar Utama/i),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem("takmir_amanah_pwa_install_dismissed_at"),
     ).toBeTruthy();
   });
 });

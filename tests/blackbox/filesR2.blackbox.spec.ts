@@ -87,7 +87,7 @@ describe("Blackbox Fase 2 — Cloudflare R2 Private Receipt Upload & Streaming",
       accountId: "cf-account-01",
       accessKeyId: "r2-access",
       secretAccessKey: "r2-secret",
-      bucket: "masjidfin-private",
+      bucket: "takmiramanah-private",
       prefix: "takmir-digital",
       client,
     });
@@ -164,7 +164,7 @@ describe("Blackbox Fase 2 — Cloudflare R2 Private Receipt Upload & Streaming",
       accountId: "cf-account-01",
       accessKeyId: "r2-access",
       secretAccessKey: "r2-secret",
-      bucket: "masjidfin-private",
+      bucket: "takmiramanah-private",
       prefix: "takmir-digital",
       client,
     });
@@ -266,7 +266,7 @@ describe("Blackbox Fase 2 — Cloudflare R2 Private Receipt Upload & Streaming",
       R2_ACCOUNT_ID: "cf-prod-01",
       R2_ACCESS_KEY_ID: "key-1",
       R2_SECRET_ACCESS_KEY: "secret-1",
-      R2_BUCKET_NAME: "masjidfin-prod",
+      R2_BUCKET_NAME: "takmiramanah-prod",
     });
 
     // Assert

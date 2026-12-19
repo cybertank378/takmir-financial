@@ -23,7 +23,7 @@ export function PwaInstallBanner() {
       <Card className="flex flex-col gap-3 border-emerald-200 bg-emerald-50/90 p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="text-sm font-bold text-emerald-950">
-            Pasang MasjidFin di Layar Utama
+            Pasang TakmirAmanah di Layar Utama
           </p>
           {isIosSafari && !canPromptInstall ? (
             <p className="flex items-center gap-1 text-xs text-emerald-800">

@@ -21,7 +21,7 @@ function generateVerifyToken(): string {
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID().replace(/-/g, "").slice(0, 20)
       : Math.random().toString(36).slice(2, 18);
-  return `masjidfin-verify=${random}`;
+  return `takmiramanah-verify=${random}`;
 }
 
 export class SetCustomDomainUseCase extends BaseUseCase<
@@ -77,7 +77,7 @@ export class SetCustomDomainUseCase extends BaseUseCase<
         },
         {
           type: "TXT",
-          host: `_masjidfin-verify.${domain}`,
+          host: `_takmiramanah-verify.${domain}`,
           value: verifyToken,
         },
       ],

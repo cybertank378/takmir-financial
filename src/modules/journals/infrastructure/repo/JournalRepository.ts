@@ -24,6 +24,7 @@ import type {
 import type {
   BackendJournalPayload,
   CloseFiscalPeriodResponseDTO,
+  FiscalPeriodDTO,
 } from "@/modules/journals/domain/dto/JournalResponseDTO";
 import type { JournalEntryEntity } from "@/modules/journals/domain/entities/JournalEntryEntity";
 import type { IJournalRepository } from "@/modules/journals/domain/interfaces/IJournalRepository";
@@ -151,7 +152,10 @@ export class JournalRepository implements IJournalRepository {
       ? `${CONSTANTS_API.LEDGER.JOURNALS}?${qs}`
       : CONSTANTS_API.LEDGER.JOURNALS;
 
-    const res = await this.requestGateway<BackendJournalPayload[]>(path, {
+    const res = await this.requestGateway<
+      | BackendJournalPayload[]
+      | { items?: BackendJournalPayload[]; total?: number }
+    >(path, {
       method: "GET",
     });
     if (res.isFailure) {
@@ -159,9 +163,12 @@ export class JournalRepository implements IJournalRepository {
     }
 
     const envelope = res.getValue();
+    const rawItems = Array.isArray(envelope.data)
+      ? envelope.data
+      : (envelope.data?.items ?? []);
     const entities: JournalEntryEntity[] = [];
 
-    for (const item of envelope.data ?? []) {
+    for (const item of rawItems) {
       const mapped = JournalMapper.toDomain(item);
       if (mapped.isFailure) {
         return Result.fail(mapped.getError());
@@ -170,12 +177,15 @@ export class JournalRepository implements IJournalRepository {
     }
 
     const pagination = envelope.meta?.pagination;
+    const totalFromBody = !Array.isArray(envelope.data)
+      ? envelope.data?.total
+      : undefined;
     return Result.ok({
       items: entities,
       pagination: createPaginationMeta(
         pagination?.page ?? query.page,
         pagination?.limit ?? query.limit,
-        pagination?.total ?? entities.length,
+        pagination?.total ?? totalFromBody ?? entities.length,
       ),
     });
   }
@@ -217,6 +227,7 @@ export class JournalRepository implements IJournalRepository {
           transaction_date: payload.transactionDate,
           description: payload.description,
           source_type: payload.sourceType,
+          ...(payload.status ? { status: payload.status } : {}),
           receipt_document_id: payload.receiptDocumentId ?? null,
           lines: payload.lines.map((line) => ({
             account_id: line.accountId,
@@ -325,5 +336,97 @@ export class JournalRepository implements IJournalRepository {
         status: "CLOSED",
       },
     );
+  }
+
+  public async submitDraft(
+    id: string,
+    idempotencyKey?: string,
+  ): Promise<Result<JournalEntryEntity, AppError>> {
+    const res = await this.requestGateway<BackendJournalPayload>(
+      CONSTANTS_API.LEDGER.JOURNAL_SUBMIT(id),
+      { method: "POST", body: JSON.stringify({}) },
+      idempotencyKey || crypto.randomUUID(),
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+
+    const data = res.getValue().data;
+    if (!data) {
+      return Result.fail(
+        new ApiError("Respon submit draft jurnal tidak valid", {
+          statusCode: 502,
+        }),
+      );
+    }
+    return JournalMapper.toDomain(data);
+  }
+
+  public async reject(
+    id: string,
+    reason: string,
+  ): Promise<Result<JournalEntryEntity, AppError>> {
+    const res = await this.requestGateway<BackendJournalPayload>(
+      CONSTANTS_API.LEDGER.JOURNAL_REJECT(id),
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      },
+      crypto.randomUUID(),
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+
+    const data = res.getValue().data;
+    if (!data) {
+      return Result.fail(
+        new ApiError("Respon penolakan jurnal tidak valid", {
+          statusCode: 502,
+        }),
+      );
+    }
+    return JournalMapper.toDomain(data);
+  }
+
+  public async listFiscalPeriods(): Promise<
+    Result<FiscalPeriodDTO[], AppError>
+  > {
+    interface RawFiscalPeriod {
+      id?: string;
+      year?: number;
+      month?: number;
+      status?: string;
+      closed_at?: string | null;
+      closedAt?: string | null;
+      closed_by?: string | null;
+      closedBy?: string | null;
+      notes?: string | null;
+    }
+
+    const res = await this.requestGateway<
+      RawFiscalPeriod[] | { items?: RawFiscalPeriod[] }
+    >(CONSTANTS_API.LEDGER.PERIODS, { method: "GET" });
+
+    if (res.isFailure) {
+      if (res.getError().statusCode === 404) {
+        return Result.ok([]);
+      }
+      return Result.fail(res.getError());
+    }
+
+    const raw = res.getValue().data;
+    const list = Array.isArray(raw) ? raw : (raw?.items ?? []);
+    const mapped: FiscalPeriodDTO[] = list.map((item, idx) => ({
+      id: item.id ?? `period-${item.year ?? 0}-${item.month ?? idx}`,
+      year: item.year ?? 0,
+      month: item.month ?? 0,
+      status: item.status?.toUpperCase() === "OPEN" ? "OPEN" : "CLOSED",
+      closedAt: item.closed_at ?? item.closedAt ?? null,
+      closedBy: item.closed_by ?? item.closedBy ?? null,
+      notes: item.notes ?? null,
+    }));
+
+    return Result.ok(mapped);
   }
 }

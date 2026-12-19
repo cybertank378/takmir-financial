@@ -5,6 +5,7 @@ import type {
   PaginatePublicDirectoryQueryDTO,
   PublicDashboardDTO,
   PublicMosqueDirectoryDTO,
+  PublicPrayerScheduleResponseDTO,
 } from "@/modules/public-portal/domain/dto/PublicPortalDTO";
 
 export interface IPublicPortalRepository {
@@ -14,4 +15,8 @@ export interface IPublicPortalRepository {
   paginateDirectory(
     query: PaginatePublicDirectoryQueryDTO,
   ): Promise<Result<PaginatedResultDTO<PublicMosqueDirectoryDTO>, AppError>>;
+  getPrayerTimes?(params?: {
+    slug?: string;
+    date?: string;
+  }): Promise<Result<PublicPrayerScheduleResponseDTO, AppError>>;
 }

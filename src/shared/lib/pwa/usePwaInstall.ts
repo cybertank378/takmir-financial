@@ -8,7 +8,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-const DISMISS_STORAGE_KEY = "masjidfin_pwa_install_dismissed_at";
+const DISMISS_STORAGE_KEY = "takmir_amanah_pwa_install_dismissed_at";
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
 
 function checkIsStandalone(): boolean {

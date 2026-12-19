@@ -13,6 +13,7 @@ export const Permissions = {
   JOURNALS_REVERSE: "journals:reverse",
 
   PERIODS_CLOSE: "periods:close",
+  RECONCILIATION_MANAGE: "reconciliation:manage",
 
   DONATIONS_READ: "donations:read",
   DONATIONS_MANAGE: "donations:manage",

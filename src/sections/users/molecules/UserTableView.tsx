@@ -29,6 +29,7 @@ export const ROLE_OPTIONS: readonly SelectOption[] = [
 export interface UserTableViewProps {
   readonly items: readonly UserMemberResponseDTO[];
   readonly isLoading?: boolean;
+  readonly canManage?: boolean;
   readonly onChangeRole: (id: string, role: TenantMemberRole) => void;
   readonly onRequestDeactivate: (member: UserMemberResponseDTO) => void;
 }
@@ -36,6 +37,7 @@ export interface UserTableViewProps {
 export function UserTableView({
   items,
   isLoading = false,
+  canManage = false,
   onChangeRole,
   onRequestDeactivate,
 }: UserTableViewProps) {
@@ -57,7 +59,9 @@ export function UserTableView({
           <TableHeaderCell>Peran (Role)</TableHeaderCell>
           <TableHeaderCell>Status</TableHeaderCell>
           <TableHeaderCell>Bergabung</TableHeaderCell>
-          <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+          {canManage ? (
+            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+          ) : null}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -81,7 +85,7 @@ export function UserTableView({
                 size="sm"
                 options={ROLE_OPTIONS}
                 value={member.role}
-                disabled={isLoading || !member.isActive}
+                disabled={!canManage || isLoading || !member.isActive}
                 onChange={(e) =>
                   onChangeRole(member.id, e.target.value as TenantMemberRole)
                 }
@@ -97,25 +101,27 @@ export function UserTableView({
             <TableCell className="tabular-nums text-xs text-[var(--color-text-muted)]">
               {formatJakartaDate(member.joinedAt)}
             </TableCell>
-            <TableCell className="text-right">
-              {member.isActive ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  color="error"
-                  disabled={isLoading}
-                  leftIcon={<UserX className="h-4 w-4" />}
-                  onClick={() => onRequestDeactivate(member)}
-                >
-                  Nonaktifkan
-                </Button>
-              ) : (
-                <span className="text-xs text-[var(--color-text-muted)]">
-                  —
-                </span>
-              )}
-            </TableCell>
+            {canManage ? (
+              <TableCell className="text-right">
+                {member.isActive ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    color="error"
+                    disabled={isLoading}
+                    leftIcon={<UserX className="h-4 w-4" />}
+                    onClick={() => onRequestDeactivate(member)}
+                  >
+                    Nonaktifkan
+                  </Button>
+                ) : (
+                  <span className="text-xs text-[var(--color-text-muted)]">
+                    —
+                  </span>
+                )}
+              </TableCell>
+            ) : null}
           </TableRow>
         ))}
       </TableBody>

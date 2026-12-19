@@ -24,6 +24,7 @@ export interface JournalEntryEntityProps extends BaseEntityProps {
   status: JournalEntryStatus;
   receiptDocumentId?: string | null;
   reversedEntryId?: string | null;
+  rejectionReason?: string | null;
   lines: readonly JournalLineEntity[];
 }
 
@@ -62,6 +63,10 @@ export class JournalEntryEntity extends BaseEntity<JournalEntryEntityProps> {
 
   public get reversedEntryId(): string | null | undefined {
     return this.props.reversedEntryId;
+  }
+
+  public get rejectionReason(): string | null | undefined {
+    return this.props.rejectionReason;
   }
 
   public get lines(): readonly JournalLineEntity[] {

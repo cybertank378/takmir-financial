@@ -92,7 +92,8 @@ export function isPublicPath(pathname: string): boolean {
 
   if (
     pathname === PUBLIC_ROUTES.PUBLIC_PREFIX ||
-    pathname.startsWith(`${PUBLIC_ROUTES.PUBLIC_PREFIX}/`)
+    pathname.startsWith(`${PUBLIC_ROUTES.PUBLIC_PREFIX}/`) ||
+    /^\/[^/]+\/tv$/.test(pathname)
   ) {
     return true;
   }
@@ -109,7 +110,9 @@ export function proxy(request: NextRequest): NextResponse {
     `req_${crypto.randomUUID()}`;
   requestHeaders.set(REQUEST_ID_HEADER, requestId);
 
-  const hostHeader = requestHeaders.get("host");
+  const hostHeader =
+    requestHeaders.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    requestHeaders.get("host");
   const tenantSlug = resolveTenantSlugFromHost(hostHeader);
   const tenantDomain = resolveTenantDomainFromHost(hostHeader);
 

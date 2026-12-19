@@ -2,6 +2,9 @@
 
 import { useCallback, useState } from "react";
 import type {
+  ChangePasswordRequestDTO,
+  DemoLoginRequestDTO,
+  DemoPersonaKey,
   ForgotPasswordRequestDTO,
   LoginRequestDTO,
   RegisterTenantRequestDTO,
@@ -11,6 +14,8 @@ import type {
 import type {
   AuthMessageResponseDTO,
   AuthSessionResponseDTO,
+  DemoPersonaDTO,
+  PublicTenantIdentityDTO,
 } from "@/modules/auth/domain/dto/AuthResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
 import { clearPwaCaches } from "@/shared/lib/pwa/registerServiceWorker";
@@ -125,6 +130,54 @@ export function useAuthApi() {
     [run],
   );
 
+  const changePassword = useCallback(
+    (payload: ChangePasswordRequestDTO) =>
+      run(async () => {
+        const res = await authApi.post<
+          AuthMessageResponseDTO,
+          ChangePasswordRequestDTO
+        >("/change-password", payload);
+        return res.data;
+      }),
+    [run],
+  );
+
+  const getTenantContext = useCallback(
+    (slug?: string) =>
+      run(async () => {
+        const qs = slug ? `?slug=${encodeURIComponent(slug)}` : "";
+        const res = await authApi.get<PublicTenantIdentityDTO | null>(
+          `/tenant-context${qs}`,
+          { skipAuthRefresh: true },
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
+  const fetchDemoPersonas = useCallback(
+    () =>
+      run(async () => {
+        const res = await authApi.get<DemoPersonaDTO[]>("/demo-personas", {
+          skipAuthRefresh: true,
+        });
+        return res.data;
+      }),
+    [run],
+  );
+
+  const loginWithDemoPersona = useCallback(
+    (persona: DemoPersonaKey) =>
+      run(async () => {
+        const res = await authApi.post<
+          AuthSessionResponseDTO,
+          DemoLoginRequestDTO
+        >("/demo-login", { persona }, { skipAuthRefresh: true });
+        return res.data;
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
@@ -135,5 +188,9 @@ export function useAuthApi() {
     verifyEmail,
     forgotPassword,
     resetPassword,
+    changePassword,
+    getTenantContext,
+    fetchDemoPersonas,
+    loginWithDemoPersona,
   };
 }

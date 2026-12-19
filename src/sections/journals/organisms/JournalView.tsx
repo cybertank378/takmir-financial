@@ -7,6 +7,7 @@ import type { JournalEntryResponseDTO } from "@/modules/journals/domain/dto/Jour
 import type { JournalEntryStatus } from "@/modules/journals/domain/entities/JournalEntryEntity";
 import { useJournalApi } from "@/modules/journals/presentation/hooks/useJournalApi";
 import { JournalTableView } from "@/sections/journals/molecules/JournalTableView";
+import { RejectJournalModal } from "@/sections/journals/molecules/RejectJournalModal";
 import type { RbacRole } from "@/security/rbacConfig";
 import { PROTECTED_ROUTES } from "@/shared/constants/routes";
 import { Button } from "@/shared-ui/components/Button";
@@ -34,13 +35,20 @@ const STATUS_OPTIONS: readonly SelectOption[] = [
 const PAGE_LIMIT = 15;
 
 export function JournalView({ role }: JournalViewProps) {
-  const { paginate, approve, reverse, isLoading } = useJournalApi();
+  const { paginate, approve, submitDraft, rejectJournal, reverse, isLoading } =
+    useJournalApi();
   const [items, setItems] = useState<readonly JournalEntryResponseDTO[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [submittingDraftId, setSubmittingDraftId] = useState<string | null>(
+    null,
+  );
+  const [rejectTarget, setRejectTarget] =
+    useState<JournalEntryResponseDTO | null>(null);
+  const [isRejecting, setIsRejecting] = useState(false);
   const [reverseTarget, setReverseTarget] =
     useState<JournalEntryResponseDTO | null>(null);
   const [reverseReason, setReverseReason] = useState("");
@@ -50,6 +58,7 @@ export function JournalView({ role }: JournalViewProps) {
   const canCreate = role === "OWNER" || role === "TREASURER";
   const canApprove = role === "OWNER";
   const canReverse = role === "OWNER" || role === "TREASURER";
+  const canSubmitDraft = role === "OWNER" || role === "TREASURER";
 
   const loadJournals = useCallback(async () => {
     try {
@@ -84,6 +93,40 @@ export function JournalView({ role }: JournalViewProps) {
       );
     } finally {
       setApprovingId(null);
+    }
+  };
+
+  const handleSubmitDraft = async (entry: JournalEntryResponseDTO) => {
+    setSubmittingDraftId(entry.id);
+    try {
+      await submitDraft(entry.id);
+      showSuccessToast(
+        `Draft ${entry.entryNumber} berhasil diajukan/diposting.`,
+      );
+      await loadJournals();
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal memposting draft jurnal.",
+      );
+    } finally {
+      setSubmittingDraftId(null);
+    }
+  };
+
+  const handleConfirmReject = async (reason: string) => {
+    if (!rejectTarget) return;
+    setIsRejecting(true);
+    try {
+      await rejectJournal(rejectTarget.id, reason);
+      showSuccessToast(`Pengajuan ${rejectTarget.entryNumber} ditolak.`);
+      setRejectTarget(null);
+      await loadJournals();
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal menolak transaksi.",
+      );
+    } finally {
+      setIsRejecting(false);
     }
   };
 
@@ -187,13 +230,17 @@ export function JournalView({ role }: JournalViewProps) {
           isLoading={isLoading}
           canApprove={canApprove}
           canReverse={canReverse}
+          canSubmitDraft={canSubmitDraft}
           onApprove={(entry) => void handleApprove(entry)}
+          onRequestReject={setRejectTarget}
+          onSubmitDraft={(entry) => void handleSubmitDraft(entry)}
           onRequestReverse={(entry) => {
             setReverseTarget(entry);
             setReverseReason("");
             setReverseError(undefined);
           }}
           approvingId={approvingId}
+          submittingDraftId={submittingDraftId}
         />
 
         {totalItems > 0 ? (
@@ -207,6 +254,15 @@ export function JournalView({ role }: JournalViewProps) {
           </div>
         ) : null}
       </Card>
+
+      <RejectJournalModal
+        open={Boolean(rejectTarget)}
+        entryNumber={rejectTarget?.entryNumber}
+        description={rejectTarget?.description}
+        isSubmitting={isRejecting}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={handleConfirmReject}
+      />
 
       <Modal
         open={Boolean(reverseTarget)}

@@ -21,14 +21,34 @@ export type CustomDomainStatus =
 export interface MosqueEntityProps extends BaseEntityProps {
   name: string;
   mosqueCode?: string | null;
+  ltmnuCode?: string | null;
+  popularName?: string | null;
   mosqueType?: MosqueType;
+  simasRegistered?: boolean;
+  simasNumber?: string | null;
+  foundedYear?: number | null;
   slug: MosqueSlug;
   customDomain?: string | null;
   customDomainStatus?: CustomDomainStatus;
   customDomainVerifyToken?: string | null;
   customDomainVerifiedAt?: string | null;
   address?: string | null;
+  fullAddress?: string | null;
+  postalCode?: string | null;
+  districtCode?: string | null;
+  districtName?: string | null;
+  subDistrictCode?: string | null;
+  subDistrictName?: string | null;
   region?: string | null;
+  typology?: string | null;
+  capacity?: number | null;
+  keNuanIdentity?: string | null;
+  verificationStatus?: string | null;
+  publicationStatus?: string | null;
+  completionPercentage?: number;
+  phone?: string | null;
+  email?: string | null;
+  googleMapsUrl?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   timezone: string;
@@ -61,6 +81,86 @@ export class MosqueEntity extends BaseEntity<MosqueEntityProps> {
 
   public get mosqueCode(): string | null {
     return this.props.mosqueCode ?? null;
+  }
+
+  public get ltmnuCode(): string | null {
+    return this.props.ltmnuCode ?? this.props.mosqueCode ?? null;
+  }
+
+  public get popularName(): string | null {
+    return this.props.popularName ?? null;
+  }
+
+  public get simasRegistered(): boolean {
+    return Boolean(this.props.simasRegistered);
+  }
+
+  public get simasNumber(): string | null {
+    return this.props.simasNumber ?? null;
+  }
+
+  public get foundedYear(): number | null {
+    return this.props.foundedYear ?? null;
+  }
+
+  public get fullAddress(): string | null {
+    return this.props.fullAddress ?? this.props.address ?? null;
+  }
+
+  public get postalCode(): string | null {
+    return this.props.postalCode ?? null;
+  }
+
+  public get districtCode(): string | null {
+    return this.props.districtCode ?? null;
+  }
+
+  public get districtName(): string | null {
+    return this.props.districtName ?? null;
+  }
+
+  public get subDistrictCode(): string | null {
+    return this.props.subDistrictCode ?? null;
+  }
+
+  public get subDistrictName(): string | null {
+    return this.props.subDistrictName ?? null;
+  }
+
+  public get typology(): string | null {
+    return this.props.typology ?? null;
+  }
+
+  public get capacity(): number | null {
+    return this.props.capacity ?? null;
+  }
+
+  public get keNuanIdentity(): string | null {
+    return this.props.keNuanIdentity ?? null;
+  }
+
+  public get verificationStatus(): string | null {
+    return this.props.verificationStatus ?? null;
+  }
+
+  public get publicationStatus(): string | null {
+    return this.props.publicationStatus ?? null;
+  }
+
+  public get completionPercentage(): number {
+    return this.props.completionPercentage ?? 0;
+  }
+
+  public get phone(): string | null {
+    return this.props.phone ?? null;
+  }
+
+  public get email(): string | null {
+    return this.props.email ?? null;
+  }
+
+  public get googleMapsUrl(): string | null {
+    return this.props.googleMapsUrl ?? null;
   }
 
   public get mosqueType(): MosqueType {

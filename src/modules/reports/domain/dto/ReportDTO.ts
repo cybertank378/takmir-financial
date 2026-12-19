@@ -1,6 +1,6 @@
 import type { FundRestrictionType } from "@/modules/funds/domain/entities/FundEntity";
 
-export type ReportType = "friday" | "position" | "activity";
+export type ReportType = "friday" | "position" | "activity" | "ramadan";
 export type ReportExportFormat = "csv" | "pdf";
 
 export interface ReportPeriodQueryDTO {
@@ -83,4 +83,24 @@ export interface Isak35ActivityReportDTO {
   readonly totalRevenue: number;
   readonly totalExpense: number;
   readonly totalNetChange: number;
+}
+
+export interface RamadanDailyTransactionDTO {
+  readonly id: string;
+  readonly description: string;
+  readonly fundName: string;
+  readonly type: "INCOME" | "EXPENSE";
+  readonly amount: number;
+}
+
+export interface RamadanDailyReportDTO {
+  readonly gregorianDate: string;
+  readonly hijriDateFormatted: string;
+  readonly isRamadan: boolean;
+  readonly ramadanDay: number;
+  readonly hijriOffset: number;
+  readonly totalIncome: number;
+  readonly totalExpense: number;
+  readonly netBalance: number;
+  readonly transactions: readonly RamadanDailyTransactionDTO[];
 }

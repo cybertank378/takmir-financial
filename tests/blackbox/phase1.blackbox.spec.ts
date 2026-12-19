@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import DashboardPage from "@/app/(protected)/dashboard/page";
 import { createPaginationMeta } from "@/core/base/PaginationDTO";
 import { Result } from "@/core/base/Result";
 import { GetMosqueProfileUseCase } from "@/modules/mosques/application/usecases/GetMosqueProfileUseCase";
@@ -21,6 +20,7 @@ import type { IUserRepository } from "@/modules/users/domain/interfaces/IUserRep
 import { UserController } from "@/modules/users/infrastructure/http/UserController";
 import { LoginView } from "@/sections/auth/organisms/LoginView";
 import { RegisterView } from "@/sections/auth/organisms/RegisterView";
+import { DashboardRoleRouter as DashboardPage } from "@/sections/dashboard/pages/DashboardRoleRouter";
 import * as AuthContextModule from "@/security/AuthContext";
 import { canAccess } from "@/security/fieldGuard";
 import { Permissions } from "@/security/Permissions";
@@ -84,16 +84,21 @@ describe("Fase 1 Blackbox Testing", () => {
         ),
       );
 
-      render(createElement(LoginView));
+      render(createElement(LoginView, { initialTenantIdentity: null }));
 
       // Act
-      fireEvent.change(screen.getByPlaceholderText("bendahara@masjid.id"), {
-        target: { value: "ahmad@masjid.id" },
-      });
+      fireEvent.change(
+        screen.getByPlaceholderText("bendahara@masjid.id atau username"),
+        {
+          target: { value: "ahmad@masjid.id" },
+        },
+      );
       fireEvent.change(screen.getByPlaceholderText("Masukkan kata sandi"), {
         target: { value: "password123" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Masuk ke Dashboard" }),
+      );
 
       // Assert
       await waitFor(() => {
@@ -119,16 +124,21 @@ describe("Fase 1 Blackbox Testing", () => {
         ),
       );
 
-      render(createElement(LoginView));
+      render(createElement(LoginView, { initialTenantIdentity: null }));
 
       // Act
-      fireEvent.change(screen.getByPlaceholderText("bendahara@masjid.id"), {
-        target: { value: "ahmad@masjid.id" },
-      });
+      fireEvent.change(
+        screen.getByPlaceholderText("bendahara@masjid.id atau username"),
+        {
+          target: { value: "ahmad@masjid.id" },
+        },
+      );
       fireEvent.change(screen.getByPlaceholderText("Masukkan kata sandi"), {
         target: { value: "salah123" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Masuk" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Masuk ke Dashboard" }),
+      );
 
       // Assert
       await waitFor(() => {
@@ -142,7 +152,7 @@ describe("Fase 1 Blackbox Testing", () => {
     it("menolak submit register ketika subdomain memiliki spasi/huruf kapital dan tidak memanggil API", async () => {
       // Arrange
       const fetchSpy = vi.spyOn(globalThis, "fetch");
-      render(createElement(RegisterView));
+      render(createElement(RegisterView, { initialTenantIdentity: null }));
 
       // Act
       fireEvent.change(screen.getByPlaceholderText("Masjid Agung Al-Ikhlas"), {
