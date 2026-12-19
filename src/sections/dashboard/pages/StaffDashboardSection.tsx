@@ -1,9 +1,12 @@
 "use client";
 
-import { StaffDashboardView } from "@/sections/dashboard/organisms/StaffDashboardView";
+import {
+  StaffDashboardView,
+  type StaffDashboardViewProps,
+} from "@/sections/dashboard/organisms/StaffDashboardView";
 
-export function StaffDashboardSection() {
-  return <StaffDashboardView />;
+export function StaffDashboardSection(props: StaffDashboardViewProps) {
+  return <StaffDashboardView {...props} />;
 }
 
 export { StaffDashboardSection as StaffDashboard };

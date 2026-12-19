@@ -372,7 +372,7 @@ describe("Blackbox Fase 2 — Core Keuangan ISAK 35, Reversal, & Private Files",
       accountId: "cf-acc-1",
       accessKeyId: "k",
       secretAccessKey: "s",
-      bucket: "masjidfin-private",
+      bucket: "takmiramanah-private",
       client: mockClient,
     });
 

@@ -18,7 +18,7 @@ module.exports = {
       script: useStandalone
         ? standaloneServer
         : path.join(__dirname, "node_modules", "next", "dist", "bin", "next"),
-      args: useStandalone ? undefined : "start -H 0.0.0.0 -p 2008",
+      args: useStandalone ? undefined : "start -H 0.0.0.0 -p 2011",
       instances: Number(process.env.PM2_INSTANCES) || 2,
       exec_mode: "cluster",
       autorestart: true,
@@ -33,14 +33,15 @@ module.exports = {
       out_file: path.join(__dirname, "logs", "pm2-out.log"),
       error_file: path.join(__dirname, "logs", "pm2-error.log"),
       env: {
-        NODE_ENV: "development",
-        PORT: 2008,
+        NODE_ENV: "production",
+        PORT: Number(process.env.PORT) || 2011,
         HOSTNAME: "0.0.0.0",
         BACKEND_API_URL: process.env.BACKEND_API_URL || "http://127.0.0.1:2000",
         NEXT_PUBLIC_BASE_DOMAIN:
           process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com",
         NEXT_PUBLIC_APP_URL:
-          process.env.NEXT_PUBLIC_APP_URL || "http://127.0.0.1:2008",
+          process.env.NEXT_PUBLIC_APP_URL || "http://127.0.0.1:2011",
+        NEXT_PUBLIC_DEMO_MODE_ENABLED: "false",
         TAKMIR_SESSION_COOKIE_NAME:
           process.env.TAKMIR_SESSION_COOKIE_NAME || "takmir_session",
         STORAGE_DRIVER: process.env.STORAGE_DRIVER || "local",
@@ -49,14 +50,15 @@ module.exports = {
       },
       env_production: {
         NODE_ENV: "production",
-        PORT: 2008,
+        PORT: Number(process.env.PORT) || 2011,
         HOSTNAME: "0.0.0.0",
         BACKEND_API_URL: process.env.BACKEND_API_URL || "http://127.0.0.1:2000",
         NEXT_PUBLIC_BASE_DOMAIN:
           process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com",
         NEXT_PUBLIC_APP_URL:
           process.env.NEXT_PUBLIC_APP_URL ||
-          "https://finance.ltmnukotatangerang.com",
+          "https://app.ltmnukotatangerang.com",
+        NEXT_PUBLIC_DEMO_MODE_ENABLED: "false",
         TAKMIR_SESSION_COOKIE_NAME:
           process.env.TAKMIR_SESSION_COOKIE_NAME || "takmir_session",
         STORAGE_DRIVER: process.env.STORAGE_DRIVER || "r2",

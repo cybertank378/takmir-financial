@@ -187,7 +187,7 @@ describe("Subdomain & Custom Domain Suite (Triple-A)", () => {
           createMosqueFixture({
             customDomain: "keuangan.masjidalikhlas.or.id",
             customDomainStatus: "VERIFIED",
-            customDomainVerifyToken: "masjidfin-verify=abc123",
+            customDomainVerifyToken: "takmiramanah-verify=abc123",
             customDomainVerifiedAt: "2026-12-17T10:00:00Z",
           }),
         ),
@@ -240,7 +240,7 @@ describe("Subdomain & Custom Domain Suite (Triple-A)", () => {
     });
     expect(setup.dnsRecords[1]?.type).toBe("TXT");
     expect(setup.dnsRecords[1]?.host).toBe(
-      "_masjidfin-verify.keuangan.masjidalikhlas.or.id",
+      "_takmiramanah-verify.keuangan.masjidalikhlas.or.id",
     );
 
     // Act & Assert — Positif: VerifyCustomDomainUseCase -> VERIFIED

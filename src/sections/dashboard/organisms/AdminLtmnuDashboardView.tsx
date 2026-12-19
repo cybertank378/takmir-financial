@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Building2,
-  Clock3,
-  ExternalLink,
-  Eye,
-  Home,
-  Search,
-} from "lucide-react";
+import { Clock3, ExternalLink, Eye, Home, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
@@ -20,6 +13,7 @@ import Badge from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import { EmptyState } from "@/shared-ui/components/EmptyState";
+import { MasjidIcon } from "@/shared-ui/components/Icons";
 import SelectField, {
   type SelectOption,
 } from "@/shared-ui/components/SelectField";
@@ -234,7 +228,7 @@ export function AdminLtmnuDashboardView({
           value={masjidCount}
           badgeText="Kategori Masjid"
           badgeColor="primary"
-          icon={Building2}
+          icon={MasjidIcon}
         />
         <DashboardKpiCard
           label="Total Musholla Binaan"

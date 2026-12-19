@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { PublicDashboardDTO } from "@/modules/public-portal/domain/dto/PublicPortalDTO";
 import { FundRestrictionBadge } from "@/sections/journals/atoms/FundRestrictionBadge";
 import { PublicBalanceCard } from "@/sections/public-portal/atoms/PublicBalanceCard";
+import { CompactPrayerWidget } from "@/sections/public-portal/molecules/CompactPrayerWidget";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import Skeleton from "@/shared-ui/components/Skeleton";
@@ -71,7 +72,7 @@ export function PublicSummaryView({
             </Button>
           </a>
           <Link
-            href={`/public/${dashboard.mosqueSlug}/tv`}
+            href={`/${dashboard.mosqueSlug}/tv`}
             className="w-full sm:w-auto"
           >
             <Button
@@ -86,6 +87,13 @@ export function PublicSummaryView({
           </Link>
         </div>
       </div>
+
+      <CompactPrayerWidget
+        slug={dashboard.mosqueSlug}
+        locationLabel={dashboard.mosqueName}
+        prayerTimes={dashboard.prayerTimes}
+        hijriDate={dashboard.hijriDate}
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <PublicBalanceCard

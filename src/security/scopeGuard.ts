@@ -4,6 +4,7 @@ import type { AuthorizationContext } from "@/core/types/AuthorizationRule";
 import {
   isPlatformRole,
   isReadOnlyRole,
+  normalizePlatformOrTenantRole,
   PLATFORM_ROLES,
   type PlatformRole,
 } from "./rbacConfig";
@@ -163,7 +164,7 @@ export function assertPlatformAccess(
     );
   }
 
-  const normalizedRole = session.role.trim().toUpperCase();
+  const normalizedRole = normalizePlatformOrTenantRole(session.role);
   const isAllowed = allowedPlatformRoles.some((r) => r === normalizedRole);
   if (!isAllowed) {
     return Result.fail(

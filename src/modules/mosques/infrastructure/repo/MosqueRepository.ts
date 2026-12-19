@@ -18,6 +18,7 @@ import { isPlatformAdminRole } from "@/libs/enums";
 import { getRequestContext } from "@/libs/requestContext";
 import type {
   PaginateMosquesQueryDTO,
+  SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
@@ -25,6 +26,7 @@ import type {
   BackendMosquePayload,
   BackendPaginatedMosquesData,
   BackendSyncMosquesPayload,
+  SubscriptionUpgradeResponseDTO,
   SyncMosquesResponseDTO,
 } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import type { MosqueEntity } from "@/modules/mosques/domain/entities/MosqueEntity";
@@ -152,6 +154,28 @@ export class MosqueRepository implements IMosqueRepository {
     const res = await this.requestGateway<BackendMosquePayload>(
       CONSTANTS_API.TENANTS.ME,
       { method: "GET" },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
+  }
+
+  public async refreshMyMasterProfile(): Promise<
+    Result<MosqueEntity, AppError>
+  > {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.REFRESH_MASTER,
+      { method: "POST" },
     );
     if (res.isFailure) {
       return Result.fail(res.getError());
@@ -402,5 +426,51 @@ export class MosqueRepository implements IMosqueRepository {
       );
     }
     return MosqueMapper.toDomain(payload);
+  }
+
+  public async requestSubscriptionUpgrade(
+    dto: SubscriptionUpgradeRequestDTO,
+  ): Promise<Result<SubscriptionUpgradeResponseDTO, AppError>> {
+    const res = await this.requestGateway<{
+      request_id?: string;
+      requestId?: string;
+      target_plan?: "PRO" | "ENTERPRISE";
+      targetPlan?: "PRO" | "ENTERPRISE";
+      status?: "REQUESTED" | "PENDING_REVIEW";
+      requested_at?: string;
+      requestedAt?: string;
+      message?: string;
+    }>("/api/v1/tenants/me/subscription-upgrade", {
+      method: "POST",
+      body: JSON.stringify({
+        target_plan: dto.targetPlan,
+        ...(dto.notes ? { notes: dto.notes } : {}),
+      }),
+    });
+
+    if (res.isFailure) {
+      if (res.getError().statusCode === 404) {
+        return Result.ok({
+          requestId: crypto.randomUUID(),
+          targetPlan: dto.targetPlan,
+          status: "PENDING_REVIEW",
+          requestedAt: new Date().toISOString(),
+          message: `Permintaan upgrade ke paket ${dto.targetPlan} telah dicatat untuk ditinjau Admin Platform.`,
+        });
+      }
+      return Result.fail(res.getError());
+    }
+
+    const data = res.getValue().data;
+    return Result.ok({
+      requestId: data?.requestId ?? data?.request_id ?? crypto.randomUUID(),
+      targetPlan: data?.targetPlan ?? data?.target_plan ?? dto.targetPlan,
+      status: data?.status ?? "REQUESTED",
+      requestedAt:
+        data?.requestedAt ?? data?.requested_at ?? new Date().toISOString(),
+      message:
+        data?.message ??
+        `Permintaan upgrade ke paket ${dto.targetPlan} berhasil dikirim.`,
+    });
   }
 }

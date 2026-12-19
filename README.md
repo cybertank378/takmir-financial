@@ -1,4 +1,4 @@
-# MasjidFin / TakmirFund — Frontend & BFF (Next.js Hexagonal DDD)
+# TakmirAmanah — Frontend & BFF (Next.js Hexagonal DDD)
 
 Aplikasi Web & Portal Transparansi Keuangan Masjid/Musholla Multi-Tenant yang dibangun dengan **Next.js App Router**, **Hexagonal Architecture + DDD**, **Atomic Design**, serta terintegrasi dengan **Backend Golang Microservices (`masjid-financial`)**.
 
@@ -31,7 +31,7 @@ Aplikasi Web & Portal Transparansi Keuangan Masjid/Musholla Multi-Tenant yang di
 ## 3. Cara Menjalankan di Lokal
 
 ### Prasyarat
-- Node.js `>= 20 LTS`
+- Node.js `>= 24 LTS` (tidak menggunakan Node 20 karena CVE kritis; Dockerfile & Docker Compose dikunci ke `NODE_VERSION=24`)
 - PostgreSQL 16 (`saas-postgres` / `saas-pgbouncer` di `127.0.0.1:6432`)
 - Backend Golang Microservices (`masjid-financial`) aktif dengan API Gateway berjalan di **`http://127.0.0.1:2000`**
 
@@ -42,10 +42,11 @@ npm install
 
 # 2. Salin environment variables & sesuaikan dengan API Gateway
 cp .env.example .env
-# Pastikan di .env:
-# APP_PORT=2008
+# Pastikan di .env (Mode Produksi):
+# FRONTEND_PORT=2011
 # BACKEND_API_URL=http://127.0.0.1:2000
 # NEXT_PUBLIC_BASE_DOMAIN=ltmnukotatangerang.com
+# NEXT_PUBLIC_DEMO_MODE_ENABLED=false
 # TAKMIR_SESSION_COOKIE_NAME=takmir_session
 
 # 3. Generate Prisma client, jalankan migrasi & seed master data
@@ -78,14 +79,14 @@ npm run build
 
 ---
 
-## 5. Operasional Produksi — PM2 (`ecosystem.config.cjs`)
-Aplikasi berjalan pada port **`2008`** (`0.0.0.0:2008`) agar tidak bentrok dengan backend Golang (`2000`–`2007`) maupun portal utama `takmir-digital-app` (`4000`).
+## 5. Operasional Produksi — PM2 (`ecosystem.config.cjs` / `ecosystem.config.js`)
+Aplikasi berjalan dalam **mode produksi** pada port **`2011`** (`0.0.0.0:2011`) — melanjutkan alokasi port `takmir-fund` (`2000`–`2010`) agar tidak bentrok dengan Prometheus (`2008`), Jaeger (`2009`), NATS Monitor (`2010`), maupun `takmir-digital-app` (`4000`).
 
 ```bash
 # 1. Build aplikasi Next.js (standalone)
 npm run build
 
-# 2. Jalankan aplikasi di mode production (cluster mode)
+# 2. Jalankan aplikasi di mode production
 pm2 start ecosystem.config.cjs --env production
 
 # 3. Zero-downtime reload setelah update / build baru
@@ -105,26 +106,26 @@ pm2 save
 pm2 startup
 ```
 
-> Untuk menjalankan PM2 pada mode development (storage lokal):
-> ```bash
-> pm2 start ecosystem.config.cjs
-> ```
-
 ---
 
 ## 6. Operasional Docker Compose & Traefik (`docker-compose.yml`)
-Service `takmir-finance-app` terhubung ke external networks `saas-network` (Traefik + `api-gateway:2000`) dan `saas-db-network` (`saas-pgbouncer:5432`), dengan routing Traefik wildcard `<slug>.ltmnukotatangerang.com` (mengecualikan `takmirdigital`, `api`, dan `/api/v1/`).
+Container `takmir-financial-app` dibekali **PM2 (`ecosystem.config.js`)**, **OpenSSH & Tailscale SSH**, serta **`nano`**, dan terhubung ke external networks `saas-network` (Traefik + `api-gateway:2000`) dan `saas-db-network` (`saas-pgbouncer:5432`).
+
+Routing Traefik mendukung **2 mode domain sekaligus**:
+1. **Domain Utama & Wildcard Subdomain (`priority=10`):** `HostRegexp('^([a-z0-9-]+\\.)?ltmnukotatangerang\\.com$')` (berada di bawah prioritas router spesifik `takmirdigital.` dan `api.`).
+2. **Custom Domain Masjid (`priority=1`):** `PathPrefix('/')` untuk domain masjid terverifikasi (mis. `keuangan.masjidalikhlas.or.id`) melalui header `Host` / `X-Forwarded-Host` -> `X-Tenant-Domain`.
 
 ```bash
-# Build dan jalankan container di background
+# Build dan jalankan container di background (port 2011)
 docker compose up -d --build
 
-# Cek status & healthcheck (/api/health pada port 2008)
+# Cek status & healthcheck (/api/health pada port 2011)
 docker compose ps
-curl -s http://127.0.0.1:2008/api/health
+curl -s http://127.0.0.1:2011/api/health
 
-# Lihat log aplikasi
+# Lihat log container & PM2
 docker compose logs -f app
+docker exec -it takmir-financial-app pm2 logs
 
 # Rebuild & restart setelah perubahan kode
 docker compose up -d --build --force-recreate

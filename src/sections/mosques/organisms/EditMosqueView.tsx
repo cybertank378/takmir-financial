@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { UpdateMosqueProfileRequestDTO } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
+import type {
+  SubscriptionUpgradeRequestDTO,
+  UpdateMosqueProfileRequestDTO,
+} from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
 import { CustomDomainCard } from "@/sections/mosques/molecules/CustomDomainCard";
 import { MosqueFormView } from "@/sections/mosques/molecules/MosqueFormView";
+import { SubscriptionUpgradeCard } from "@/sections/mosques/molecules/SubscriptionUpgradeCard";
+import { TakmirDigitalIdentityCard } from "@/sections/mosques/molecules/TakmirDigitalIdentityCard";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import { EmptyState } from "@/shared-ui/components/EmptyState";
@@ -21,14 +26,17 @@ export function EditMosqueView({
 }: EditMosqueViewProps) {
   const {
     getMyProfile,
+    refreshMaster,
     updateMyProfile,
     setCustomDomain,
     verifyCustomDomain,
     removeCustomDomain,
+    requestSubscriptionUpgrade,
     isLoading,
   } = useMosqueApi();
   const [profile, setProfile] = useState<MosqueResponseDTO | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [isSyncingMaster, setIsSyncingMaster] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setIsInitializing(true);
@@ -143,8 +151,47 @@ export function EditMosqueView({
     }
   };
 
+  const handleRequestUpgrade = async (dto: SubscriptionUpgradeRequestDTO) => {
+    try {
+      const res = await requestSubscriptionUpgrade(dto);
+      showSuccessToast(res.message);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Gagal mengirim pengajuan upgrade langganan.";
+      showErrorToast(message);
+    }
+  };
+
+  const handleRefreshMaster = async () => {
+    setIsSyncingMaster(true);
+    try {
+      const refreshed = await refreshMaster();
+      setProfile(refreshed);
+      showSuccessToast(
+        "Data induk masjid berhasil disinkronkan dari TakmirDigital.",
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Gagal menyinkronkan profil induk dari TakmirDigital.";
+      showErrorToast(message);
+    } finally {
+      setIsSyncingMaster(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <TakmirDigitalIdentityCard
+        mosque={profile}
+        isSyncing={isSyncingMaster}
+        canSync={canEditGovernance}
+        onRefreshMaster={handleRefreshMaster}
+      />
+
       <Card>
         <MosqueFormView
           initialData={profile}
@@ -153,6 +200,14 @@ export function EditMosqueView({
           onSubmit={handleSubmit}
         />
       </Card>
+
+      <SubscriptionUpgradeCard
+        currentPlan={profile.planCode}
+        subscriptionStatus={profile.subscriptionStatus}
+        canRequestUpgrade={canEditGovernance}
+        isSubmitting={isLoading}
+        onRequestUpgrade={handleRequestUpgrade}
+      />
 
       <CustomDomainCard
         mosque={profile}

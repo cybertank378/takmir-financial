@@ -83,40 +83,75 @@ describe("SuperAdminDashboard (Triple-A)", () => {
     vi.restoreAllMocks();
   });
 
-  it("merender 4 kartu KPI, grafik tren 6 bulan, dan 7 layanan microservices (positif)", () => {
-    // Arrange & Act
+  it("merender 4 kartu KPI, grafik tren 6 bulan, dan layanan microservices live dari API (positif)", async () => {
+    // Arrange
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input) === "/api/monitoring/health") {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: {
+                services: [
+                  {
+                    id: "api-gateway",
+                    name: "API Gateway",
+                    status: "HEALTHY",
+                    uptime: "Up 6 minutes",
+                    latencyMs: 1,
+                  },
+                  {
+                    id: "tenant-iam-service",
+                    name: "Tenant & IAM Service",
+                    status: "HEALTHY",
+                    uptime: "Up 6 minutes",
+                    latencyMs: 4,
+                  },
+                  {
+                    id: "ledger-service",
+                    name: "Ledger ISAK 35 Service",
+                    status: "HEALTHY",
+                    uptime: "Up 6 minutes",
+                    latencyMs: 18,
+                  },
+                ],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ success: true, data: [] }), {
+          status: 200,
+        });
+      }),
+    );
+
+    // Act
     render(
       createElement(SuperAdminDashboard, { initialMosques: SAMPLE_MOSQUES }),
     );
 
-    // Assert — Baris 1 (4 KPI)
+    // Assert — Baris 1 (4 KPI Platform non-finansial)
     expect(screen.getByText("Total Masjid Aktif")).toBeTruthy();
     expect(screen.getByText("Dari 2 total tenant")).toBeTruthy();
-    expect(screen.getByText("Pendapatan Langganan MRR")).toBeTruthy();
-    expect(screen.getByText("Total Volume Donasi QRIS")).toBeTruthy();
+    expect(screen.getByText("Berlangganan Keuangan Aktif")).toBeTruthy();
+    expect(screen.getByText("Transparansi Publik Aktif")).toBeTruthy();
     expect(screen.getAllByText("Menunggu Verifikasi").length).toBeGreaterThan(
       0,
     );
     expect(screen.getByText("Butuh Review")).toBeTruthy();
 
-    // Assert — Baris 2 (Chart & 7 Microservices)
+    // Assert — Baris 2 (Chart & Live Microservices dari API)
     expect(
       screen.getByText(
-        "Pertumbuhan Tenant & Volume Transaksi (6 Bulan Terakhir)",
+        "Pertumbuhan Tenant Masjid & Musholla (6 Bulan Terakhir)",
       ),
     ).toBeTruthy();
     expect(screen.getByText("Kesehatan Layanan Microservices")).toBeTruthy();
-    for (const svc of [
-      "API Gateway",
-      "Tenant & IAM Service",
-      "Ledger Service",
-      "Donation Service",
-      "Audit & Notification",
-      "NATS JetStream",
-      "PostgreSQL RLS",
-    ]) {
-      expect(screen.getByText(svc)).toBeTruthy();
-    }
+    expect(await screen.findByText("API Gateway")).toBeTruthy();
+    expect(screen.getByText("Tenant & IAM Service")).toBeTruthy();
+    expect(screen.getByText("Ledger ISAK 35 Service")).toBeTruthy();
   });
 
   it("menampilkan Skeleton loading state saat isLoading bernilai true", () => {

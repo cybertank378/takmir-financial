@@ -14,6 +14,10 @@ const envSchema = z.object({
   NEXT_PUBLIC_BASE_DOMAIN: z.string().min(1).default("ltmnukotatangerang.com"),
   NEXT_PUBLIC_DEV_TENANT_SLUG: z.string().min(1).optional(),
   NEXT_PUBLIC_R2_PUBLIC_URL: z.string().min(1).optional(),
+  NEXT_PUBLIC_DEMO_MODE_ENABLED: z
+    .enum(["true", "false"])
+    .optional()
+    .default("false"),
   TAKMIR_SESSION_COOKIE_NAME: z.string().min(1).default("takmir_session"),
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().min(1).optional(),
@@ -40,6 +44,9 @@ function loadEnv(): Env {
       process.env.NEXT_PUBLIC_DEV_TENANT_SLUG,
     ),
     NEXT_PUBLIC_R2_PUBLIC_URL: trimEnv(process.env.NEXT_PUBLIC_R2_PUBLIC_URL),
+    NEXT_PUBLIC_DEMO_MODE_ENABLED: trimEnv(
+      process.env.NEXT_PUBLIC_DEMO_MODE_ENABLED,
+    ),
     TAKMIR_SESSION_COOKIE_NAME: trimEnv(process.env.TAKMIR_SESSION_COOKIE_NAME),
     DATABASE_URL:
       trimEnv(process.env.DATABASE_URL) ||

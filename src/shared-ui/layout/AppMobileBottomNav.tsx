@@ -35,6 +35,7 @@ interface AppMobileBottomNavProps {
 const SHORT_LABEL_MAP: Readonly<Record<string, string>> = {
   [ROUTES.DASHBOARD]: "Beranda",
   [ROUTES.JOURNALS]: "Jurnal",
+  [ROUTES.RECONCILIATION]: "Rekonsiliasi",
   [ROUTES.FUNDS]: "Dana",
   [ROUTES.ACCOUNTS]: "Akun",
   [ROUTES.REPORTS]: "Laporan",

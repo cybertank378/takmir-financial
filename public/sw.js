@@ -1,10 +1,11 @@
-const STATIC_CACHE_NAME = "masjidfin-static-v1";
+const STATIC_CACHE_NAME = "takmir-amanah-shell-v1";
 const OFFLINE_URL = "/offline";
 
 const NETWORK_ONLY_PREFIXES = [
   "/api/auth/",
   "/api/files/",
   "/api/journals/",
+  "/api/reconciliation/",
   "/api/users/",
   "/api/mosques/",
   "/api/reports/",
@@ -12,6 +13,7 @@ const NETWORK_ONLY_PREFIXES = [
   "/api/accounts/",
   "/api/periods/",
   "/api/donations/",
+  "/api/pledges/",
   "/api/campaigns/",
 ];
 
@@ -77,8 +79,12 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
 
-  // 1. Strict Network-Only for all financial/auth/private APIs and non-GET mutations
-  if (isNetworkOnlyRequest(request)) {
+  // 1. Strict Network-Only for all financial/auth/private APIs, non-GET mutations,
+  // and local development hosts so dev chunks never go stale.
+  const isLocalDevHost =
+    self.location.hostname === "localhost" ||
+    self.location.hostname === "127.0.0.1";
+  if (isNetworkOnlyRequest(request) || isLocalDevHost) {
     event.respondWith(fetch(request));
     return;
   }
@@ -97,6 +103,35 @@ self.addEventListener("fetch", (event) => {
             headers: { "Content-Type": "text/plain; charset=utf-8" },
           })
         );
+      }),
+    );
+    return;
+  }
+
+  // 2b. Public prayer times API: Network-First with cache fallback
+  if (url.pathname === "/api/public/prayer-times") {
+    event.respondWith(
+      caches.open(STATIC_CACHE_NAME).then(async (cache) => {
+        try {
+          const response = await fetch(request);
+          if (response && response.status === 200) {
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          const cached = await cache.match(request);
+          if (cached) return cached;
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: "Jadwal sholat tidak tersedia saat offline",
+            }),
+            {
+              status: 503,
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+            },
+          );
+        }
       }),
     );
     return;

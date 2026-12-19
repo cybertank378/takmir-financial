@@ -123,6 +123,12 @@ const BASE_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
         permission: Permissions.JOURNALS_READ,
       },
       {
+        key: "reconciliation",
+        label: "Rekonsiliasi Bank",
+        href: "/dashboard/reconciliation",
+        permission: Permissions.RECONCILIATION_MANAGE,
+      },
+      {
         key: "funds",
         label: "Dana Masjid",
         href: "/dashboard/funds",
@@ -170,7 +176,7 @@ const BASE_SIDEBAR_GROUPS: readonly SidebarGroup[] = [
         key: "mosque",
         label: "Profil Masjid",
         href: "/dashboard/mosques",
-        permission: Permissions.MOSQUES_READ,
+        permission: Permissions.MOSQUES_MANAGE,
       },
       {
         key: "users",
@@ -211,6 +217,7 @@ export function getSidebarMenu(
   role: string = UserRole.PENGURUS_MASJID,
   hasMosque = true,
   canUseFinance = true,
+  tenantSlug?: string | null,
 ): SidebarGroup[] {
   const normalizedRole = role.trim().toUpperCase();
 
@@ -228,6 +235,11 @@ export function getSidebarMenu(
     })).filter((group) => group.items.length > 0);
   }
 
+  const trimmedSlug = tenantSlug?.trim() ?? "";
+  const resolvedTvHref = trimmedSlug
+    ? `/public/${encodeURIComponent(trimmedSlug)}/tv`
+    : null;
+
   const groups =
     hasMosque && canUseFinance
       ? BASE_SIDEBAR_GROUPS
@@ -238,7 +250,13 @@ export function getSidebarMenu(
   return groups
     .map((group) => ({
       ...group,
-      items: filterSidebarItems(group.items, role),
+      items: filterSidebarItems(group.items, role)
+        .filter((item) => item.key !== "tv-mode" || Boolean(resolvedTvHref))
+        .map((item) =>
+          item.key === "tv-mode" && resolvedTvHref
+            ? { ...item, href: resolvedTvHref }
+            : item,
+        ),
     }))
     .filter((group) => group.items.length > 0);
 }

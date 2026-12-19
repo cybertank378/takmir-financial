@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Globe, Lock, Mail, Phone, User } from "lucide-react";
+import { Globe, Lock, Mail, Phone, User } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import type { RegisterTenantRequestDTO } from "@/modules/auth/domain/dto/AuthRequestDTO";
@@ -10,6 +10,7 @@ import { Button } from "@/shared-ui/components/Button";
 import { FormActions } from "@/shared-ui/components/Form/FormActions";
 import FormControl from "@/shared-ui/components/Form/FormControl";
 import FormLayout from "@/shared-ui/components/Form/FormLayout";
+import { MasjidIcon } from "@/shared-ui/components/Icons";
 import TextField from "@/shared-ui/components/TextField";
 
 export interface RegisterTenantFormViewProps {
@@ -93,7 +94,7 @@ export function RegisterTenantFormView({
           <TextField
             label="Nama Masjid / Musholla"
             placeholder="Masjid Agung Al-Ikhlas"
-            leftIcon={Building2}
+            leftIcon={MasjidIcon}
             value={mosqueName}
             onChange={(e) => handleMosqueNameChange(e.target.value)}
             error={errors.mosqueName}

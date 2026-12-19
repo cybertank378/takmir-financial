@@ -807,4 +807,83 @@ describe("Mosques Module Full Suite (Triple-A)", () => {
     expect(firstDto.customDomain).toBeNull();
     expect(firstDto.customDomainStatus).toBe("UNCONFIGURED");
   });
+
+  it("memetakan seluruh field master takmir-digital pada MosqueMapper.toDomain (positif & fallback negatif)", () => {
+    // Arrange
+    const fullMasterPayload = {
+      tenant_id: VALID_UUID,
+      mosque_name: "Masjid Agung Al-Ikhlas (Demo)",
+      popular_name: "Masjid Agung Al-Ikhlas",
+      ltmnu_code: "LTMNU-MA-T2 36710100001",
+      mosque_type: "MASJID",
+      slug: "demo-al-ikhlas",
+      simas_registered: true,
+      simas_number: "01.4.13.02.0001",
+      founded_year: 1998,
+      district_code: "367101",
+      district_name: "Tangerang",
+      sub_district_code: "3671011001",
+      sub_district_name: "Sukasari",
+      full_address: "Jl. Raya Merdeka No. 12, Sukasari",
+      postal_code: "15111",
+      typology: "Masjid Agung",
+      capacity: 1500,
+      ke_nuan_identity: "Aswaja An-Nahdliyah",
+      verification_status: "TERVERIFIKASI",
+      publication_status: "DISETUJUI",
+      completion_percentage: 95,
+      phone: "021-5551234",
+      email: "dkm@alikhlas.or.id",
+      google_maps_url: "https://maps.google.com/?q=-6.178,106.631",
+      latitude: -6.178,
+      longitude: 106.631,
+      timezone: "Asia/Jakarta",
+      approval_threshold: 2500000,
+      public_transparency_enabled: true,
+      status: "ACTIVE",
+      plan_code: "PRO",
+      subscription_status: "ACTIVE",
+    };
+
+    // Act
+    const entityRes = MosqueMapper.toDomain(fullMasterPayload);
+    expect(entityRes.isSuccess).toBe(true);
+    const dto = MosqueMapper.toResponseDTO(entityRes.getValue());
+
+    // Assert (Positif)
+    expect(dto.ltmnuCode).toBe("LTMNU-MA-T2 36710100001");
+    expect(dto.popularName).toBe("Masjid Agung Al-Ikhlas");
+    expect(dto.simasRegistered).toBe(true);
+    expect(dto.simasNumber).toBe("01.4.13.02.0001");
+    expect(dto.foundedYear).toBe(1998);
+    expect(dto.districtName).toBe("Tangerang");
+    expect(dto.subDistrictName).toBe("Sukasari");
+    expect(dto.fullAddress).toBe("Jl. Raya Merdeka No. 12, Sukasari");
+    expect(dto.postalCode).toBe("15111");
+    expect(dto.typology).toBe("Masjid Agung");
+    expect(dto.capacity).toBe(1500);
+    expect(dto.keNuanIdentity).toBe("Aswaja An-Nahdliyah");
+    expect(dto.verificationStatus).toBe("TERVERIFIKASI");
+    expect(dto.publicationStatus).toBe("DISETUJUI");
+    expect(dto.completionPercentage).toBe(95);
+    expect(dto.phone).toBe("021-5551234");
+    expect(dto.email).toBe("dkm@alikhlas.or.id");
+    expect(dto.googleMapsUrl).toBe("https://maps.google.com/?q=-6.178,106.631");
+
+    // Arrange & Act (Negatif — payload minimal tanpa field opsional)
+    const minimalEntityRes = MosqueMapper.toDomain({
+      id: VALID_UUID,
+      name: "Musholla Minimal",
+      slug: "musholla-minimal",
+    });
+    expect(minimalEntityRes.isSuccess).toBe(true);
+    const minimalDto = MosqueMapper.toResponseDTO(minimalEntityRes.getValue());
+
+    // Assert (Negatif)
+    expect(minimalDto.simasRegistered).toBe(false);
+    expect(minimalDto.simasNumber).toBeNull();
+    expect(minimalDto.foundedYear).toBeNull();
+    expect(minimalDto.districtName).toBeNull();
+    expect(minimalDto.completionPercentage).toBe(0);
+  });
 });

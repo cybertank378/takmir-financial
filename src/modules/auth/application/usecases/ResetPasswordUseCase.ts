@@ -16,9 +16,15 @@ export class ResetPasswordUseCase extends BaseUseCase<
   public async execute(
     input: ResetPasswordRequestDTO,
   ): Promise<Result<AuthMessageResponseDTO, AppError>> {
+    const otp = (input.otp ?? input.token ?? "").trim();
     return this.authRepository.resetPassword({
-      token: input.token.trim(),
+      ...(input.email ? { email: input.email.trim().toLowerCase() } : {}),
+      otp,
+      ...(input.token ? { token: input.token.trim() } : {}),
       newPassword: input.newPassword,
+      ...(input.confirmPassword
+        ? { confirmPassword: input.confirmPassword }
+        : {}),
     });
   }
 }

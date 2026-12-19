@@ -135,7 +135,10 @@ export class CreateJournalUseCase extends BaseUseCase<
   public async execute(
     input: CreateJournalInput,
   ): Promise<Result<JournalEntryResponseDTO, AppError>> {
-    const authCheck = JournalAuthorizationPolicy.canCreate(input.context);
+    const authCheck = JournalAuthorizationPolicy.canCreate(
+      input.context,
+      input.dto.status,
+    );
     if (authCheck.isFailure) {
       return Result.fail(authCheck.getError());
     }
@@ -180,6 +183,7 @@ export class CreateJournalUseCase extends BaseUseCase<
         transactionDate: input.dto.transactionDate,
         description: input.dto.description.trim(),
         sourceType: input.dto.transactionType,
+        status: input.dto.status,
         receiptDocumentId: input.dto.receiptDocumentId ?? null,
         lines: lineInputs,
       },

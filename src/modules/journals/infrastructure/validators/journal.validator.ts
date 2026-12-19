@@ -34,6 +34,7 @@ export const createJournalSchema = z
       .min(3, "Keterangan transaksi minimal 3 karakter")
       .max(500, "Keterangan transaksi maksimal 500 karakter"),
     transactionType: journalTransactionTypeSchema,
+    status: z.enum(["DRAFT", "POSTED"]).optional(),
     receiptDocumentId: z.string().uuid().nullable().optional(),
     amount: z
       .number()
@@ -68,6 +69,14 @@ export const reverseJournalSchema = z.object({
     .trim()
     .min(3, "Alasan reversal minimal 3 karakter")
     .max(500, "Alasan reversal maksimal 500 karakter"),
+});
+
+export const rejectJournalSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Alasan penolakan minimal 5 karakter")
+    .max(300, "Alasan penolakan maksimal 300 karakter"),
 });
 
 export const closeFiscalPeriodSchema = z.object({

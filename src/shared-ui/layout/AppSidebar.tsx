@@ -25,6 +25,7 @@ interface AppSidebarProps {
   readonly role?: DomainUserRole;
   readonly hasMosque?: boolean;
   readonly canUseFinance?: boolean;
+  readonly tenantSlug?: string | null;
   readonly user?: SidebarUserSummary | null;
   readonly avatarSrc?: string | null;
   readonly mobileOpen: boolean;
@@ -35,6 +36,7 @@ export default function AppSidebar({
   role = UserRole.PENGURUS_MASJID,
   hasMosque = false,
   canUseFinance = true,
+  tenantSlug,
   user,
   avatarSrc,
   mobileOpen,
@@ -48,8 +50,8 @@ export default function AppSidebar({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const groups = useMemo(
-    () => getSidebarMenu(role, hasMosque, canUseFinance),
-    [role, hasMosque, canUseFinance],
+    () => getSidebarMenu(role, hasMosque, canUseFinance, tenantSlug),
+    [role, hasMosque, canUseFinance, tenantSlug],
   );
 
   const displayName = user?.name?.trim() || user?.email?.trim() || "Pengurus";
@@ -80,13 +82,18 @@ export default function AppSidebar({
         {/* BRAND */}
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
           {!isCollapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-base font-bold tracking-tight text-white">
-                MasjidFin
-              </p>
-              <p className="truncate text-[11px] text-emerald-200/90">
-                Keuangan Masjid ISAK 35
-              </p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-xs font-extrabold tracking-tight text-white ring-1 ring-white/25">
+                TA
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-base font-bold tracking-tight text-white">
+                  TakmirAmanah
+                </p>
+                <p className="truncate text-[11px] text-emerald-200/90">
+                  Keuangan Masjid ISAK 35
+                </p>
+              </div>
             </div>
           )}
 

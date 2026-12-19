@@ -3,14 +3,19 @@ import type { Result } from "@/core/base/Result";
 import type { AppError } from "@/core/errors/AppError";
 import type {
   PaginateMosquesQueryDTO,
+  SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
-import type { SyncMosquesResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import type {
+  SubscriptionUpgradeResponseDTO,
+  SyncMosquesResponseDTO,
+} from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import type { MosqueEntity } from "@/modules/mosques/domain/entities/MosqueEntity";
 
 export interface IMosqueRepository {
   getMyMosqueProfile(): Promise<Result<MosqueEntity, AppError>>;
+  refreshMyMasterProfile?(): Promise<Result<MosqueEntity, AppError>>;
   updateMyMosqueProfile(
     dto: UpdateMosqueProfileRequestDTO,
   ): Promise<Result<MosqueEntity, AppError>>;
@@ -33,4 +38,7 @@ export interface IMosqueRepository {
   ): Promise<Result<MosqueEntity, AppError>>;
   verifyCustomDomain?(): Promise<Result<MosqueEntity, AppError>>;
   removeCustomDomain?(): Promise<Result<MosqueEntity, AppError>>;
+  requestSubscriptionUpgrade?(
+    dto: SubscriptionUpgradeRequestDTO,
+  ): Promise<Result<SubscriptionUpgradeResponseDTO, AppError>>;
 }

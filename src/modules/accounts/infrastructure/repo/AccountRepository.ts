@@ -127,7 +127,9 @@ export class AccountRepository implements IAccountRepository {
       ? `${CONSTANTS_API.LEDGER.ACCOUNTS}?${qs}`
       : CONSTANTS_API.LEDGER.ACCOUNTS;
 
-    const res = await this.requestGateway<BackendAccountPayload[]>(path, {
+    const res = await this.requestGateway<
+      BackendAccountPayload[] | { items?: BackendAccountPayload[] }
+    >(path, {
       method: "GET",
     });
     if (res.isFailure) {
@@ -135,7 +137,10 @@ export class AccountRepository implements IAccountRepository {
     }
 
     const envelope = res.getValue();
-    const entities = (envelope.data ?? []).map(AccountMapper.toDomain);
+    const rawItems = Array.isArray(envelope.data)
+      ? envelope.data
+      : (envelope.data?.items ?? []);
+    const entities = rawItems.map(AccountMapper.toDomain);
     const pagination = envelope.meta?.pagination;
 
     return Result.ok({

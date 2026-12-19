@@ -10,7 +10,7 @@ export interface JournalDetailSectionProps {
 
 export function JournalDetailSection({ id, role }: JournalDetailSectionProps) {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <JournalDetailView id={id} role={role} />
     </div>
   );

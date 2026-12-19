@@ -1,6 +1,8 @@
+import { GetAdoptionStatsUseCase } from "@/modules/mosques/application/usecases/GetAdoptionStatsUseCase";
 import { GetMosqueProfileUseCase } from "@/modules/mosques/application/usecases/GetMosqueProfileUseCase";
 import { PaginateMosquesUseCase } from "@/modules/mosques/application/usecases/PaginateMosquesUseCase";
 import { RemoveCustomDomainUseCase } from "@/modules/mosques/application/usecases/RemoveCustomDomainUseCase";
+import { RequestSubscriptionUpgradeUseCase } from "@/modules/mosques/application/usecases/RequestSubscriptionUpgradeUseCase";
 import { SetCustomDomainUseCase } from "@/modules/mosques/application/usecases/SetCustomDomainUseCase";
 import { SyncMosquesUseCase } from "@/modules/mosques/application/usecases/SyncMosquesUseCase";
 import { UpdateMosqueProfileUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueProfileUseCase";
@@ -23,5 +25,9 @@ export function createMosqueController(): MosqueController {
     setCustomDomainUseCase: new SetCustomDomainUseCase(mosqueRepository),
     verifyCustomDomainUseCase: new VerifyCustomDomainUseCase(mosqueRepository),
     removeCustomDomainUseCase: new RemoveCustomDomainUseCase(mosqueRepository),
+    getAdoptionStatsUseCase: new GetAdoptionStatsUseCase(mosqueRepository),
+    requestSubscriptionUpgradeUseCase: new RequestSubscriptionUpgradeUseCase(
+      mosqueRepository,
+    ),
   });
 }

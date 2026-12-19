@@ -1,23 +1,14 @@
 # =============================================================================
-# MasjidFin / TakmirFinance — Frontend & BFF Next.js
+# TakmirAmanah (takmir-financial) — Docker Compose (PM2 + SSH + nano + Traefik)
 # =============================================================================
-# Terintegrasi dengan:
-#   - `saas-network`    (External Traefik + Cloudflared + api-gateway:2000)
-#   - `saas-db-network` (External PgBouncer saas-pgbouncer:5432 + microservices)
+# Terintegrasi dengan ekosistem:
+#   - `saas-network`    (External Traefik / Cloudflared + api-gateway:2000)
+#   - `saas-db-network` (External PostgreSQL + PgBouncer:5432)
 #
-# Alokasi Port 200X (Bebas Bentrok):
-#   - 2000 : api-gateway (Golang)
-#   - 2001 : tenant-iam-api (HTTP) / 2006 (gRPC)
-#   - 2002 : ledger-api (HTTP) / 2007 (gRPC)
-#   - 2003 : donation-api
-#   - 2004 : reporting-api
-#   - 2005 : audit-notif-api
-#   - 2008 : takmir-finance-web (Next.js Frontend & BFF — service ini)
-#   - 4000 : takmir-digital-app (Portal utama)
-#   - 4008 : takmir-waha-gateway
+# Mendukung:
+#   1. Domain utama & Wildcard Subdomain (`*.ltmnukotatangerang.com`) via Traefik
+#   2. Custom Domain per masjid (mis. `keuangan.masjidalikhlas.or.id`) via Traefik
 # =============================================================================
-
-name: takmir-finance
 
 services:
   app:
@@ -26,59 +17,71 @@ services:
       dockerfile: Dockerfile
       args:
         NODE_VERSION: "24"
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://finance.ltmnukotatangerang.com}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://app.ltmnukotatangerang.com}
         NEXT_PUBLIC_BASE_DOMAIN: ${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}
+        NEXT_PUBLIC_TAKMIR_DIGITAL_URL: ${NEXT_PUBLIC_TAKMIR_DIGITAL_URL:-https://takmirdigital.ltmnukotatangerang.com}
+        NEXT_PUBLIC_DEMO_MODE_ENABLED: "false"
         NEXT_PUBLIC_R2_PUBLIC_URL: ${NEXT_PUBLIC_R2_PUBLIC_URL:-}
-    container_name: takmir-finance-app
-    hostname: takmir-finance
+    container_name: takmir-financial-app
+    hostname: takmir-financial
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_PORT:-2008}:2008"
+      - "127.0.0.1:${FRONTEND_PORT:-2011}:2011"
     env_file:
       - path: .env
         required: false
     environment:
       - NODE_ENV=production
-      - PORT=2008
+      - PORT=2011
       - HOSTNAME=0.0.0.0
-      - BACKEND_API_URL=${BACKEND_API_URL:-http://api-gateway:2000}
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://finance.ltmnukotatangerang.com}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_HOSTNAME=${TS_HOSTNAME:-takmir-financial}
+      - BACKEND_API_URL=${DOCKER_BACKEND_API_URL:-http://api-gateway:2000}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://app.ltmnukotatangerang.com}
       - NEXT_PUBLIC_BASE_DOMAIN=${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}
-      - NEXT_PUBLIC_DEV_TENANT_SLUG=${NEXT_PUBLIC_DEV_TENANT_SLUG:-}
+      - NEXT_PUBLIC_TAKMIR_DIGITAL_URL=${NEXT_PUBLIC_TAKMIR_DIGITAL_URL:-https://takmirdigital.ltmnukotatangerang.com}
+      - NEXT_PUBLIC_DEMO_MODE_ENABLED=false
+      - NEXT_PUBLIC_DEV_TENANT_SLUG=
       - NEXT_PUBLIC_R2_PUBLIC_URL=${NEXT_PUBLIC_R2_PUBLIC_URL:-}
       - TAKMIR_SESSION_COOKIE_NAME=${TAKMIR_SESSION_COOKIE_NAME:-takmir_session}
-      - DATABASE_URL=${DOCKER_DATABASE_URL:-${DATABASE_URL}}
-      - DIRECT_URL=${DOCKER_DIRECT_URL:-${DIRECT_URL:-}}
-      # Cloudflare R2 Object Storage (S3-compatible) & Local Fallback
-      - STORAGE_DRIVER=${STORAGE_DRIVER:-r2}
-      - STORAGE_ROOT=${STORAGE_ROOT:-/app/storage/uploads}
-      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
-      - R2_ENDPOINT=${R2_ENDPOINT:-}
-      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
-      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
-      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
-      - R2_PREFIX=${R2_PREFIX:-takmir-digital}
-      - R2_PUBLIC_URL=${R2_PUBLIC_URL:-${NEXT_PUBLIC_R2_PUBLIC_URL:-}}
+      - DATABASE_URL=${DATABASE_URL}
+      - DIRECT_URL=${DIRECT_URL:-}
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    devices:
+      - /dev/net/tun:/dev/net/tun
     volumes:
-      - takmir_finance_uploads:/app/storage/uploads
+      - tailscale_data:/var/lib/tailscale
+      - takmir_financial_logs:/app/logs
     networks:
       - saas-network
       - saas-db-network
     labels:
-      - 'traefik.enable=true'
-      - 'traefik.docker.network=saas-network'
-      - 'traefik.http.routers.masjidfin-web.rule=HostRegexp(`^[a-z0-9-]+\\.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}$`) && !Host(`takmirdigital.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}`) && !Host(`api.${NEXT_PUBLIC_BASE_DOMAIN:-ltmnukotatangerang.com}`) && !PathPrefix(`/api/v1/`)'
-      - 'traefik.http.routers.masjidfin-web.entrypoints=web'
-      - 'traefik.http.services.masjidfin-web.loadbalancer.server.port=2008'
+      - "traefik.enable=true"
+      - "traefik.docker.network=saas-network"
+      # Router 1: Domain Utama & Wildcard Subdomain (*.ltmnukotatangerang.com)
+      # Priority 10 berada di bawah router spesifik (takmirdigital. / api.) agar tidak bentrok
+      - "traefik.http.routers.takmir-financial-subdomain.rule=HostRegexp(`^([a-z0-9-]+\\.)?ltmnukotatangerang\\.com$$`)"
+      - "traefik.http.routers.takmir-financial-subdomain.priority=10"
+      - "traefik.http.routers.takmir-financial-subdomain.entrypoints=web"
+      - "traefik.http.routers.takmir-financial-subdomain.service=takmir-financial-svc"
+      # Router 2: Catch-all Custom Domain Masjid (mis. keuangan.masjidalikhlas.or.id)
+      - "traefik.http.routers.takmir-financial-custom-domain.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.takmir-financial-custom-domain.priority=1"
+      - "traefik.http.routers.takmir-financial-custom-domain.entrypoints=web"
+      - "traefik.http.routers.takmir-financial-custom-domain.service=takmir-financial-svc"
+      - "traefik.http.services.takmir-financial-svc.loadbalancer.server.port=2011"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2008/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2011/api/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 25s
 
 volumes:
-  takmir_finance_uploads:
+  tailscale_data:
+  takmir_financial_logs:
 
 networks:
   saas-network:

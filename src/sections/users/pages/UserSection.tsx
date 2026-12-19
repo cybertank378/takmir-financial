@@ -2,10 +2,14 @@
 
 import { UserView } from "@/sections/users/organisms/UserView";
 
-export function UserSection() {
+export interface UserSectionProps {
+  readonly canManage?: boolean;
+}
+
+export function UserSection({ canManage = false }: UserSectionProps) {
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
-      <UserView />
+    <div className="w-full space-y-6">
+      <UserView canManage={canManage} />
     </div>
   );
 }

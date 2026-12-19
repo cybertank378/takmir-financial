@@ -37,6 +37,7 @@ export interface JournalFormValues {
 
 export interface JournalFormViewProps {
   readonly initialType?: JournalTransactionType;
+  readonly isDraftOnly?: boolean;
   readonly funds: readonly FundResponseDTO[];
   readonly accounts: readonly AccountResponseDTO[];
   readonly isSubmitting: boolean;
@@ -79,6 +80,7 @@ function getTodayIsoDate(): string {
 
 export function JournalFormView({
   initialType = "INCOME",
+  isDraftOnly = false,
   funds,
   accounts,
   isSubmitting,
@@ -193,6 +195,7 @@ export function JournalFormView({
       transactionType,
       transactionDate,
       description: description.trim(),
+      ...(isDraftOnly ? { status: "DRAFT" as const } : {}),
       amount,
       fundId,
       targetFundId:
@@ -358,7 +361,11 @@ export function JournalFormView({
             leftIcon={<Save className="h-4 w-4" />}
             className="min-h-11 w-full sm:w-auto"
           >
-            {isOnline ? "Simpan Transaksi" : "Offline — Tidak Dapat Menyimpan"}
+            {isOnline
+              ? isDraftOnly
+                ? "Simpan Draft Catatan Harian"
+                : "Simpan Transaksi"
+              : "Offline — Tidak Dapat Menyimpan"}
           </Button>
         </FormActions>
       </form>

@@ -54,6 +54,8 @@ export function usePublicPortalApi() {
         if (query.limit) sp.set("limit", String(query.limit));
         if (query.search) sp.set("search", query.search);
         if (query.regionCode) sp.set("regionCode", query.regionCode);
+        if (query.mosqueType) sp.set("mosqueType", query.mosqueType);
+        if (query.district) sp.set("district", query.district);
         const qs = sp.toString();
         const res = await api.get<PublicMosqueDirectoryDTO[]>(
           `/api/public/directory${qs ? `?${qs}` : ""}`,

@@ -15,6 +15,7 @@ export interface CreateJournalRequestDTO {
   transactionDate: string;
   description: string;
   transactionType: JournalTransactionType;
+  status?: "DRAFT" | "POSTED";
   receiptDocumentId?: string | null;
   amount?: number;
   fundId?: string;
@@ -28,11 +29,16 @@ export interface CreateJournalRepositoryPayload {
   transactionDate: string;
   description: string;
   sourceType: JournalTransactionType;
+  status?: "DRAFT" | "POSTED";
   receiptDocumentId?: string | null;
   lines: readonly JournalLineInputDTO[];
 }
 
 export interface ReverseJournalRequestDTO {
+  reason: string;
+}
+
+export interface RejectJournalRequestDTO {
   reason: string;
 }
 

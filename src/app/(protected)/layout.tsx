@@ -19,6 +19,9 @@ async function ProtectedLayoutContent({ children }: { children: ReactNode }) {
 
   const role = session.role as DomainUserRole;
   let canUseFinance = !isPlatformRole(role);
+  let resolvedPlanCode: string | null = null;
+  let resolvedSubscriptionStatus: string | null =
+    session.subscriptionStatus ?? null;
 
   if (isTenantRole(role) && session.tenantId) {
     let tenantStatus = session.tenantStatus;
@@ -31,12 +34,14 @@ async function ProtectedLayoutContent({ children }: { children: ReactNode }) {
           const entity = profileRes.getValue();
           tenantStatus = entity.status;
           subscriptionStatus = entity.subscriptionStatus;
+          resolvedPlanCode = entity.planCode;
         }
       } catch {
         // Fallback aman jika takmir-fund sementara tidak dapat dijangkau
       }
     }
 
+    resolvedSubscriptionStatus = subscriptionStatus ?? null;
     if (tenantStatus || subscriptionStatus) {
       canUseFinance = canAccessFinanceFlow(tenantStatus, subscriptionStatus);
     }
@@ -47,7 +52,11 @@ async function ProtectedLayoutContent({ children }: { children: ReactNode }) {
       role={role}
       hasMosque={Boolean(session.tenantId || session.tenantSlug)}
       canUseFinance={canUseFinance}
+      planCode={resolvedPlanCode}
+      subscriptionStatus={resolvedSubscriptionStatus}
+      tenantName={session.mosqueName ?? null}
       tenantSlug={session.tenantSlug ?? null}
+      isDemo={Boolean(session.isDemo)}
       user={{
         id: session.userId,
         name: session.name ?? session.email ?? "Pengurus DKM",
@@ -65,7 +74,7 @@ export default function ProtectedLayout({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-[100dvh] items-center justify-center bg-[#f4f7f5] text-sm text-slate-500">
-          Memuat ruang kerja MasjidFin...
+          Memuat ruang kerja TakmirAmanah...
         </div>
       }
     >

@@ -425,7 +425,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
         await controller.verifyEmail(
           new Request("http://localhost", {
             method: "POST",
-            body: JSON.stringify({ token: "tok" }),
+            body: JSON.stringify({ email: "a@m.id", otp: "123456" }),
           }),
         )
       ).status,
@@ -435,7 +435,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
         await controller.verifyEmail(
           new Request("http://localhost", {
             method: "POST",
-            body: JSON.stringify({ token: "" }),
+            body: JSON.stringify({ email: "a@m.id", otp: "abc" }),
           }),
         )
       ).status,
@@ -467,7 +467,12 @@ describe("Auth Module Full Suite (Triple-A)", () => {
         await controller.resetPassword(
           new Request("http://localhost", {
             method: "POST",
-            body: JSON.stringify({ token: "t", newPassword: "password123" }),
+            body: JSON.stringify({
+              email: "a@m.id",
+              otp: "123456",
+              newPassword: "password123",
+              confirmPassword: "password123",
+            }),
           }),
         )
       ).status,

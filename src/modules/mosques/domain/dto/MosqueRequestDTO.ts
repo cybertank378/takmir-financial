@@ -16,6 +16,11 @@ export interface SetCustomDomainRequestDTO {
   customDomain: string;
 }
 
+export interface SubscriptionUpgradeRequestDTO {
+  targetPlan: "PRO" | "ENTERPRISE";
+  notes?: string;
+}
+
 export interface UpdateMosqueStatusRequestDTO {
   status: Extract<
     MosqueStatus,

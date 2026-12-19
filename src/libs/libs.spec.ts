@@ -115,7 +115,7 @@ describe("Libs Utilities (Triple-A)", () => {
     expect(isNonEmptyString("   ")).toBe(false);
     expect(isNonEmptyString(123)).toBe(false);
 
-    expect(APP_NAME).toBe("MasjidFin");
+    expect(APP_NAME).toBe("TakmirAmanah");
     expect(APP_ROUTES.DASHBOARD).toBe("/dashboard");
     expect(CONSTANTS_API.LEDGER.JOURNAL_APPROVE("j1")).toBe(
       "/api/v1/ledger/journals/j1/approve",

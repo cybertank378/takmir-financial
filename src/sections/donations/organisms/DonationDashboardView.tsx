@@ -1,16 +1,28 @@
 "use client";
 
-import { HeartHandshake, ListChecks, Plus, RefreshCw } from "lucide-react";
+import {
+  CalendarClock,
+  HeartHandshake,
+  ListChecks,
+  Plus,
+  RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { CreatePledgeRequestDTO } from "@/modules/donations/domain/dto/DonationRequestDTO";
 import type {
   CampaignResponseDTO,
+  DonationReceiptResponseDTO,
   DonationResponseDTO,
+  PledgeResponseDTO,
 } from "@/modules/donations/domain/dto/DonationResponseDTO";
 import type { CampaignStatus } from "@/modules/donations/domain/entities/CampaignEntity";
 import { useDonationApi } from "@/modules/donations/presentation/hooks/useDonationApi";
 import { CampaignTableView } from "@/sections/donations/molecules/CampaignTableView";
+import { CreatePledgeModal } from "@/sections/donations/molecules/CreatePledgeModal";
+import { DonationReceiptModal } from "@/sections/donations/molecules/DonationReceiptModal";
 import { DonationTableView } from "@/sections/donations/molecules/DonationTableView";
+import { PledgeTableView } from "@/sections/donations/molecules/PledgeTableView";
 import type { RbacRole } from "@/security/rbacConfig";
 import { PROTECTED_ROUTES } from "@/shared/constants/routes";
 import { Button } from "@/shared-ui/components/Button";
@@ -23,7 +35,7 @@ export interface DonationDashboardViewProps {
   readonly role?: RbacRole;
 }
 
-type DonationTab = "campaigns" | "history";
+type DonationTab = "campaigns" | "history" | "pledges";
 
 const TAB_ITEMS: readonly TabItem<DonationTab>[] = [
   {
@@ -36,6 +48,11 @@ const TAB_ITEMS: readonly TabItem<DonationTab>[] = [
     label: "Riwayat Donasi Masuk",
     icon: <ListChecks className="h-4 w-4" />,
   },
+  {
+    value: "pledges",
+    label: "Ikrar Donasi Rutin",
+    icon: <CalendarClock className="h-4 w-4" />,
+  },
 ];
 
 const PAGE_LIMIT = 15;
@@ -45,6 +62,9 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
     paginateCampaigns,
     paginateDonations,
     updateCampaignStatus,
+    getDonationReceipt,
+    paginatePledges,
+    createPledge,
     isLoading,
   } = useDonationApi();
 
@@ -61,10 +81,19 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
   const [donationsTotal, setDonationsTotal] = useState(0);
   const [donationsPage, setDonationsPage] = useState(1);
 
+  const [pledges, setPledges] = useState<readonly PledgeResponseDTO[]>([]);
+  const [pledgesTotal, setPledgesTotal] = useState(0);
+  const [pledgesPage, setPledgesPage] = useState(1);
+  const [pledgeModalOpen, setPledgeModalOpen] = useState(false);
+
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [activeReceipt, setActiveReceipt] =
+    useState<DonationReceiptResponseDTO | null>(null);
+  const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
+
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const canManage =
-    role === "OWNER" || role === "TREASURER" || role === "SUPER_ADMIN";
+  const canManage = role === "OWNER" || role === "TREASURER";
 
   const loadCampaigns = useCallback(async () => {
     try {
@@ -96,13 +125,63 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
     }
   }, [donationsPage, paginateDonations]);
 
+  const loadPledges = useCallback(async () => {
+    try {
+      const res = await paginatePledges({
+        page: pledgesPage,
+        limit: PAGE_LIMIT,
+      });
+      setPledges(res.items);
+      setPledgesTotal(res.pagination?.total ?? res.items.length);
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal memuat daftar ikrar rutin.",
+      );
+    }
+  }, [paginatePledges, pledgesPage]);
+
   useEffect(() => {
     if (activeTab === "campaigns") {
       void loadCampaigns();
-    } else {
+    } else if (activeTab === "history") {
       void loadDonations();
+    } else {
+      void loadPledges();
+      if (campaigns.length === 0) {
+        void loadCampaigns();
+      }
     }
-  }, [activeTab, loadCampaigns, loadDonations]);
+  }, [activeTab, campaigns.length, loadCampaigns, loadDonations, loadPledges]);
+
+  const handleOpenReceipt = async (donation: DonationResponseDTO) => {
+    setReceiptModalOpen(true);
+    setIsLoadingReceipt(true);
+    setActiveReceipt(null);
+    try {
+      const receipt = await getDonationReceipt(donation.id);
+      setActiveReceipt(receipt);
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal memuat kwitansi donasi.",
+      );
+      setReceiptModalOpen(false);
+    } finally {
+      setIsLoadingReceipt(false);
+    }
+  };
+
+  const handleCreatePledge = async (dto: CreatePledgeRequestDTO) => {
+    try {
+      await createPledge(dto);
+      showSuccessToast(`Ikrar donasi rutin untuk ${dto.donorName} tercatat.`);
+      setPledgeModalOpen(false);
+      await loadPledges();
+    } catch (err) {
+      showErrorToast(
+        err instanceof Error ? err.message : "Gagal mencatat ikrar donasi.",
+      );
+    }
+  };
 
   const handleUpdateStatus = async (
     campaign: CampaignResponseDTO,
@@ -144,17 +223,33 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
             type="button"
             variant="outline"
             leftIcon={<RefreshCw className="h-4 w-4" />}
-            onClick={() =>
-              activeTab === "campaigns"
-                ? void loadCampaigns()
-                : void loadDonations()
-            }
+            onClick={() => {
+              if (activeTab === "campaigns") {
+                void loadCampaigns();
+              } else if (activeTab === "history") {
+                void loadDonations();
+              } else {
+                void loadPledges();
+              }
+            }}
             disabled={isLoading}
             className="min-h-11 w-full sm:w-auto"
           >
             Muat Ulang
           </Button>
-          {canManage ? (
+          {canManage && activeTab === "pledges" ? (
+            <Button
+              type="button"
+              variant="filled"
+              color="primary"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => setPledgeModalOpen(true)}
+              className="min-h-11 w-full sm:w-auto"
+            >
+              Catat Ikrar Baru
+            </Button>
+          ) : null}
+          {canManage && activeTab !== "pledges" ? (
             <Link
               href={`${PROTECTED_ROUTES.DONATIONS}/create`}
               className="w-full sm:w-auto"
@@ -205,9 +300,13 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
               </div>
             ) : null}
           </>
-        ) : (
+        ) : activeTab === "history" ? (
           <>
-            <DonationTableView items={donations} isLoading={isLoading} />
+            <DonationTableView
+              items={donations}
+              isLoading={isLoading}
+              onOpenReceipt={(donation) => void handleOpenReceipt(donation)}
+            />
             {donationsTotal > 0 ? (
               <div className="border-t border-[var(--color-border)] px-4 py-2">
                 <Pagination
@@ -219,8 +318,37 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
               </div>
             ) : null}
           </>
+        ) : (
+          <>
+            <PledgeTableView items={pledges} isLoading={isLoading} />
+            {pledgesTotal > 0 ? (
+              <div className="border-t border-[var(--color-border)] px-4 py-2">
+                <Pagination
+                  currentPage={pledgesPage}
+                  totalItems={pledgesTotal}
+                  itemsPerPage={PAGE_LIMIT}
+                  onPageChangeAction={setPledgesPage}
+                />
+              </div>
+            ) : null}
+          </>
         )}
       </Card>
+
+      <DonationReceiptModal
+        open={receiptModalOpen}
+        receipt={activeReceipt}
+        isLoading={isLoadingReceipt}
+        onClose={() => setReceiptModalOpen(false)}
+      />
+
+      <CreatePledgeModal
+        open={pledgeModalOpen}
+        campaigns={campaigns}
+        isSubmitting={isLoading}
+        onClose={() => setPledgeModalOpen(false)}
+        onSubmit={handleCreatePledge}
+      />
     </div>
   );
 }

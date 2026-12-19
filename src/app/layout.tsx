@@ -24,7 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
    BASE CONFIG
 ============================================================ */
 
-const APP_NAME = "MasjidFin — Manajemen Keuangan Masjid ISAK 35";
+const APP_NAME = "TakmirAmanah";
+const APP_TITLE =
+  "TakmirAmanah — Keuangan Masjid & Musholla Berstandar ISAK 35";
 const BASE_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
   "https://takmirdigital.ltmnukotatangerang.com";
@@ -36,13 +38,15 @@ const BASE_URL =
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
 
+  applicationName: APP_NAME,
+
   title: {
-    default: APP_NAME,
+    default: APP_TITLE,
     template: `%s | ${APP_NAME}`,
   },
 
   description:
-    "Platform SaaS manajemen keuangan masjid dan musholla berbasis ISAK 35, pembukuan double-entry, dan portal transparansi publik LTMNU Kota Tangerang.",
+    "Tata Kelola Akuntabilitas & Transparansi Keuangan Masjid-Musholla Berstandar ISAK 35 — Ekosistem TakmirDigital · LTMNU Kota Tangerang.",
 
   keywords: [
     "keuangan masjid",
@@ -50,13 +54,13 @@ export const metadata: Metadata = {
     "transparansi masjid",
     "LTMNU Kota Tangerang",
     "TakmirDigital",
-    "MasjidFin",
+    "TakmirAmanah",
     "laporan kas jumat",
   ],
 
   authors: [
     {
-      name: "LTMNU Kota Tangerang",
+      name: "Ekosistem TakmirDigital · LTMNU Kota Tangerang",
     },
   ],
 
@@ -67,7 +71,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "MasjidFin",
+    title: APP_NAME,
   },
 
   openGraph: {
@@ -75,16 +79,16 @@ export const metadata: Metadata = {
     locale: "id_ID",
     siteName: APP_NAME,
     url: BASE_URL,
-    title: APP_NAME,
+    title: APP_TITLE,
     description:
-      "Aplikasi web & layar TV transparansi keuangan masjid/musholla multi-tenant berbasis ISAK 35.",
+      "Tata Kelola Akuntabilitas & Transparansi Keuangan Masjid-Musholla Berstandar ISAK 35.",
   },
 
   twitter: {
     card: "summary_large_image",
-    title: APP_NAME,
+    title: APP_TITLE,
     description:
-      "Manajemen keuangan masjid & musholla amanah, transparan, dan sesuai standar ISAK 35.",
+      "Tata Kelola Akuntabilitas & Transparansi Keuangan Masjid-Musholla Berstandar ISAK 35.",
   },
 
   icons: {

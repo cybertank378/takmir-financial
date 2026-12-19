@@ -8,13 +8,19 @@ import type { TenantMemberRole } from "@/modules/users/domain/types/UserTypes";
 import { useUserApi } from "@/modules/users/presentation/hooks/useUserApi";
 import { InviteUserFormView } from "@/sections/users/molecules/InviteUserFormView";
 import { UserTableView } from "@/sections/users/molecules/UserTableView";
+import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import { Modal } from "@/shared-ui/components/Modal";
 import Skeleton from "@/shared-ui/components/Skeleton";
 import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
 
-export function UserView() {
+export interface UserViewProps {
+  readonly canManage?: boolean;
+}
+
+export function UserView({ canManage = false }: UserViewProps) {
+  const { isOnline } = useNetworkStatus();
   const { paginate, invite, updateRole, deactivate, isLoading } = useUserApi();
   const [members, setMembers] = useState<UserMemberResponseDTO[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -93,14 +99,17 @@ export function UserView() {
         title="Pengurus DKM"
         subtitle="Kelola hak akses Ketua DKM, Bendahara, Pengawas, dan Pengurus Masjid."
         headerAction={
-          <Button
-            type="button"
-            variant="primary"
-            leftIcon={<UserPlus className="h-4 w-4" />}
-            onClick={() => setIsInviteOpen(true)}
-          >
-            Undang Pengurus
-          </Button>
+          canManage ? (
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!isOnline}
+              leftIcon={<UserPlus className="h-4 w-4" />}
+              onClick={() => setIsInviteOpen(true)}
+            >
+              Undang Pengurus
+            </Button>
+          ) : undefined
         }
       >
         {isInitializing ? (
@@ -113,43 +122,51 @@ export function UserView() {
           <UserTableView
             items={members}
             isLoading={isLoading}
+            canManage={canManage}
             onChangeRole={handleChangeRole}
             onRequestDeactivate={setMemberToDeactivate}
           />
         )}
       </Card>
 
-      <Modal
-        open={isInviteOpen}
-        onClose={() => setIsInviteOpen(false)}
-        title="Undang Pengurus DKM Baru"
-        subtitle="Hanya Ketua DKM (OWNER) yang dapat menambahkan pengurus baru."
-        size="md"
-      >
-        <InviteUserFormView
-          isLoading={isLoading}
-          onSubmit={handleInvite}
-          onCancel={() => setIsInviteOpen(false)}
-        />
-      </Modal>
+      {canManage ? (
+        <>
+          <Modal
+            open={isInviteOpen}
+            onClose={() => setIsInviteOpen(false)}
+            title="Undang Pengurus DKM Baru"
+            subtitle="Hanya Ketua DKM (OWNER) yang dapat menambahkan pengurus baru."
+            size="md"
+          >
+            <InviteUserFormView
+              isLoading={isLoading}
+              onSubmit={handleInvite}
+              onCancel={() => setIsInviteOpen(false)}
+            />
+          </Modal>
 
-      <Modal
-        open={Boolean(memberToDeactivate)}
-        onClose={() => setMemberToDeactivate(null)}
-        title="Nonaktifkan Pengurus DKM"
-        subtitle="Pengurus yang dinonaktifkan tidak dapat mengakses dashboard masjid lagi."
-        size="sm"
-        submitText="Nonaktifkan"
-        cancelText="Batal"
-        submitColor="error"
-        submitLoading={isLoading}
-        onSubmit={handleConfirmDeactivate}
-      >
-        <p className="text-sm text-[var(--color-text-primary)]">
-          Apakah Anda yakin ingin menonaktifkan{" "}
-          <span className="font-semibold">{memberToDeactivate?.fullName}</span>?
-        </p>
-      </Modal>
+          <Modal
+            open={Boolean(memberToDeactivate)}
+            onClose={() => setMemberToDeactivate(null)}
+            title="Nonaktifkan Pengurus DKM"
+            subtitle="Pengurus yang dinonaktifkan tidak dapat mengakses dashboard masjid lagi."
+            size="sm"
+            submitText="Nonaktifkan"
+            cancelText="Batal"
+            submitColor="error"
+            submitLoading={isLoading}
+            onSubmit={handleConfirmDeactivate}
+          >
+            <p className="text-sm text-[var(--color-text-primary)]">
+              Apakah Anda yakin ingin menonaktifkan{" "}
+              <span className="font-semibold">
+                {memberToDeactivate?.fullName}
+              </span>
+              ?
+            </p>
+          </Modal>
+        </>
+      ) : null}
     </>
   );
 }

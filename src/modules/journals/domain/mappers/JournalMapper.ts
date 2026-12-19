@@ -54,6 +54,8 @@ export const JournalMapper = {
           payload.receiptDocumentId ?? payload.receipt_document_id ?? null,
         reversedEntryId:
           payload.reversedEntryId ?? payload.reversed_entry_id ?? null,
+        rejectionReason:
+          payload.rejectionReason ?? payload.rejection_reason ?? null,
         lines,
       }),
     );
@@ -70,6 +72,7 @@ export const JournalMapper = {
       status: entity.status,
       receiptDocumentId: entity.receiptDocumentId ?? null,
       reversedEntryId: entity.reversedEntryId ?? null,
+      rejectionReason: entity.rejectionReason ?? null,
       totalAmount: total.amount,
       formattedTotalAmount: total.formatRupiah(),
       lines: entity.lines.map((line) => ({

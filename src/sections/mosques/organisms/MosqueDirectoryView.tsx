@@ -262,7 +262,7 @@ export function MosqueDirectoryView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "daftar-tenant-masjidfin.csv";
+    link.download = "daftar-tenant-takmir-amanah.csv";
     link.click();
     URL.revokeObjectURL(url);
   };

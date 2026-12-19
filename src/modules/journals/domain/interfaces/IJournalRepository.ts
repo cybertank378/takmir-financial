@@ -6,7 +6,10 @@ import type {
   CreateJournalRepositoryPayload,
   PaginateJournalsQueryDTO,
 } from "@/modules/journals/domain/dto/JournalRequestDTO";
-import type { CloseFiscalPeriodResponseDTO } from "@/modules/journals/domain/dto/JournalResponseDTO";
+import type {
+  CloseFiscalPeriodResponseDTO,
+  FiscalPeriodDTO,
+} from "@/modules/journals/domain/dto/JournalResponseDTO";
 import type { JournalEntryEntity } from "@/modules/journals/domain/entities/JournalEntryEntity";
 
 export interface IJournalRepository {
@@ -19,6 +22,14 @@ export interface IJournalRepository {
     idempotencyKey?: string,
   ): Promise<Result<JournalEntryEntity, AppError>>;
   approve(id: string): Promise<Result<JournalEntryEntity, AppError>>;
+  submitDraft?(
+    id: string,
+    idempotencyKey?: string,
+  ): Promise<Result<JournalEntryEntity, AppError>>;
+  reject?(
+    id: string,
+    reason: string,
+  ): Promise<Result<JournalEntryEntity, AppError>>;
   reverse(
     id: string,
     reason: string,
@@ -27,4 +38,5 @@ export interface IJournalRepository {
   closeFiscalPeriod(
     dto: CloseFiscalPeriodRequestDTO,
   ): Promise<Result<CloseFiscalPeriodResponseDTO, AppError>>;
+  listFiscalPeriods?(): Promise<Result<FiscalPeriodDTO[], AppError>>;
 }

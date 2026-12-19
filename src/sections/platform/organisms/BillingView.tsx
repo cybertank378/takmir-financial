@@ -31,6 +31,46 @@ const PLAN_OPTIONS: readonly SelectOption[] = [
   { value: "ENTERPRISE", label: "ENTERPRISE" },
 ];
 
+interface PlanMatrixRow {
+  readonly code: "FREE" | "PRO" | "ENTERPRISE";
+  readonly badgeColor: "secondary" | "primary" | "success";
+  readonly target: string;
+  readonly usersQuota: string;
+  readonly domain: string;
+  readonly reconciliation: string;
+  readonly pledges: string;
+}
+
+const SAAS_PLAN_MATRIX: readonly PlanMatrixRow[] = [
+  {
+    code: "FREE",
+    badgeColor: "secondary",
+    target: "Musholla / Masjid Rintisan",
+    usersQuota: "Maks. 3 Pengurus",
+    domain: "Subdomain *.ltmnukotatangerang.com",
+    reconciliation: "Tidak Termasuk",
+    pledges: "Tidak Termasuk",
+  },
+  {
+    code: "PRO",
+    badgeColor: "primary",
+    target: "Masjid Jami / DKM Aktif",
+    usersQuota: "Maks. 15 Pengurus",
+    domain: "Subdomain + Custom Domain SSL",
+    reconciliation: "CSV Mutasi & Auto-Match",
+    pledges: "Ikrar Donatur & Kwitansi Digital",
+  },
+  {
+    code: "ENTERPRISE",
+    badgeColor: "success",
+    target: "Masjid Raya / Yayasan Multi-Unit",
+    usersQuota: "Pengurus Tanpa Batas",
+    domain: "Custom Domain Prioritas + SLA",
+    reconciliation: "CSV Mutasi & Auto-Match",
+    pledges: "Ikrar Donatur & Ringkasan Tahunan",
+  },
+];
+
 export function BillingView() {
   const { paginateAll } = useMosqueApi();
   const [tenants, setTenants] = useState<readonly MosqueResponseDTO[]>([]);
@@ -111,6 +151,52 @@ export function BillingView() {
           tone="emerald"
         />
       </section>
+
+      <Card
+        title="Daftar Paket & Fitur SaaS TakmirAmanah"
+        subtitle="Matriks hak akses fitur per tier paket langganan untuk seluruh tenant masjid & musholla."
+      >
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Paket</TableHeaderCell>
+                <TableHeaderCell>Segmen Masjid</TableHeaderCell>
+                <TableHeaderCell>Kuota Pengurus</TableHeaderCell>
+                <TableHeaderCell>Domain Portal</TableHeaderCell>
+                <TableHeaderCell>Rekonsiliasi Bank</TableHeaderCell>
+                <TableHeaderCell>Ikrar &amp; Kwitansi</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {SAAS_PLAN_MATRIX.map((plan) => (
+                <TableRow key={plan.code}>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge color={plan.badgeColor} variant="soft">
+                      {plan.code}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm font-medium text-slate-900">
+                    {plan.target}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-slate-700">
+                    {plan.usersQuota}
+                  </TableCell>
+                  <TableCell className="text-xs text-slate-700">
+                    {plan.domain}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-slate-700">
+                    {plan.reconciliation}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-slate-700">
+                    {plan.pledges}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
 
       <Card
         title="Status Langganan per Tenant"

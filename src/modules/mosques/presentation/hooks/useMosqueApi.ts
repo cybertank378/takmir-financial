@@ -5,12 +5,15 @@ import type { PaginationMeta } from "@/core/types/ApiResponse";
 import type {
   PaginateMosquesQueryDTO,
   SetCustomDomainRequestDTO,
+  SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type {
+  AdoptionStatsResponseDTO,
   CustomDomainSetupResponseDTO,
   MosqueResponseDTO,
+  SubscriptionUpgradeResponseDTO,
   SyncMosquesResponseDTO,
 } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
@@ -68,6 +71,18 @@ export function useMosqueApi() {
     () =>
       run(async () => {
         const res = await mosqueApi.get<MosqueResponseDTO>("");
+        return res.data;
+      }),
+    [run],
+  );
+
+  const refreshMaster = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.post<MosqueResponseDTO>(
+          "/refresh-master",
+          {},
+        );
         return res.data;
       }),
     [run],
@@ -160,11 +175,33 @@ export function useMosqueApi() {
     [run],
   );
 
+  const getAdoptionStats = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.get<AdoptionStatsResponseDTO>("/adoption");
+        return res.data;
+      }),
+    [run],
+  );
+
+  const requestSubscriptionUpgrade = useCallback(
+    (payload: SubscriptionUpgradeRequestDTO) =>
+      run(async () => {
+        const res = await mosqueApi.post<
+          SubscriptionUpgradeResponseDTO,
+          SubscriptionUpgradeRequestDTO
+        >("/subscription-upgrade", payload);
+        return res.data;
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
     paginateAll,
     getMyProfile,
+    refreshMaster,
     updateMyProfile,
     getById,
     updateById,
@@ -173,5 +210,7 @@ export function useMosqueApi() {
     setCustomDomain,
     verifyCustomDomain,
     removeCustomDomain,
+    getAdoptionStats,
+    requestSubscriptionUpgrade,
   };
 }

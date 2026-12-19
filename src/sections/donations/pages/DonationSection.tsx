@@ -9,7 +9,7 @@ export interface DonationSectionProps {
 
 export function DonationSection({ role }: DonationSectionProps) {
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <DonationDashboardView role={role} />
     </div>
   );

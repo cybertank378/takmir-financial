@@ -13,6 +13,13 @@ export const setCustomDomainSchema = z.object({
     .max(253, "Custom domain maksimal 253 karakter"),
 });
 
+export const requestSubscriptionUpgradeSchema = z.object({
+  targetPlan: z.enum(["PRO", "ENTERPRISE"], {
+    error: "Target paket langganan harus PRO atau ENTERPRISE",
+  }),
+  notes: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
+});
+
 export const updateMosqueProfileSchema = z.object({
   name: z
     .string()

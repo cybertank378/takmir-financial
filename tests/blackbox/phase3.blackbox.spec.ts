@@ -99,7 +99,7 @@ function createInMemoryDonationRepo() {
         amount: dto.amount,
         payment_method: dto.paymentMethod,
         status: "PENDING",
-        payment_url: `https://pay.masjidfin.id/qris/${id}`,
+        payment_url: `https://pay.takmiramanah.id/qris/${id}`,
         qr_string: "00020101021226680016ID.CO.QRIS.WWW5802ID",
         expires_at: new Date(Date.now() + 900_000).toISOString(),
         paid_at: null,
@@ -108,6 +108,23 @@ function createInMemoryDonationRepo() {
       return Result.ok(entity);
     },
     getDonationById: async (id) => Result.ok(donations.get(id) ?? null),
+    getDonationReceipt: async () => Result.ok(null),
+    getDonorAnnualSummary: async (query) =>
+      Result.ok({
+        donorName: query.donorName,
+        year: query.year,
+        totalDonationsCount: 0,
+        totalAmount: 0,
+        formattedTotalAmount: "Rp 0",
+        items: [],
+      }),
+    createPledge: async () =>
+      Result.fail(new Error("Not implemented") as never),
+    paginatePledges: async () =>
+      Result.ok({
+        items: [],
+        pagination: createPaginationMeta(1, 20, 0),
+      }),
   };
 
   return { repo, recordedIdempotencyKeys };

@@ -4,16 +4,15 @@ import {
   Activity,
   BarChart3,
   BookOpen,
-  Building2,
   CheckSquare,
   ChevronDown,
   CreditCard,
   ExternalLink,
   FileBarChart2,
   HeartHandshake,
+  Landmark,
   LayoutDashboard,
   ListTree,
-  type LucideIcon,
   ShieldCheck,
   Tv,
   Users,
@@ -21,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { Dispatch, SetStateAction } from "react";
+import type { ComponentType, Dispatch, SetStateAction } from "react";
 import { useMemo } from "react";
 import { UserRole } from "@/libs/enums";
 import type { DomainUserRole } from "@/modules/users/domain/types/UserTypes";
@@ -30,16 +29,20 @@ import type {
   SidebarBadgeTone,
   SidebarItem,
 } from "@/security/sidebar/getSidebarMenu";
+import { MasjidIcon } from "@/shared-ui/components/Icons";
 
-const SIDEBAR_ICON_MAP: Readonly<Record<string, LucideIcon>> = {
+export type SidebarIconComponent = ComponentType<{ className?: string }>;
+
+const SIDEBAR_ICON_MAP: Readonly<Record<string, SidebarIconComponent>> = {
   dashboard: LayoutDashboard,
   journals: BookOpen,
+  reconciliation: Landmark,
   funds: Wallet,
   accounts: ListTree,
   reports: FileBarChart2,
   campaigns: HeartHandshake,
   "tv-mode": Tv,
-  mosque: Building2,
+  mosque: MasjidIcon,
   verifications: CheckSquare,
   adoption: BarChart3,
   billing: CreditCard,
@@ -48,7 +51,7 @@ const SIDEBAR_ICON_MAP: Readonly<Record<string, LucideIcon>> = {
   users: Users,
 };
 
-export function resolveSidebarIcon(key: string): LucideIcon {
+export function resolveSidebarIcon(key: string): SidebarIconComponent {
   return SIDEBAR_ICON_MAP[key] ?? LayoutDashboard;
 }
 

@@ -127,7 +127,10 @@ export class UserRepository implements IUserRepository {
       ? `${CONSTANTS_API.TENANTS.MEMBERS}?${qs}`
       : CONSTANTS_API.TENANTS.MEMBERS;
 
-    const res = await this.requestGateway<BackendUserMemberPayload[]>(path, {
+    const res = await this.requestGateway<
+      | BackendUserMemberPayload[]
+      | { items?: BackendUserMemberPayload[]; total?: number }
+    >(path, {
       method: "GET",
     });
     if (res.isFailure) {
@@ -135,15 +138,21 @@ export class UserRepository implements IUserRepository {
     }
 
     const envelope = res.getValue();
-    const entities = (envelope.data ?? []).map(UserMapper.toDomain);
+    const rawItems = Array.isArray(envelope.data)
+      ? envelope.data
+      : (envelope.data?.items ?? []);
+    const entities = rawItems.map(UserMapper.toDomain);
     const pagination = envelope.meta?.pagination;
+    const totalFromBody = !Array.isArray(envelope.data)
+      ? envelope.data?.total
+      : undefined;
 
     return Result.ok({
       items: entities,
       pagination: createPaginationMeta(
         pagination?.page ?? query.page,
         pagination?.limit ?? query.limit,
-        pagination?.total ?? entities.length,
+        pagination?.total ?? totalFromBody ?? entities.length,
       ),
     });
   }

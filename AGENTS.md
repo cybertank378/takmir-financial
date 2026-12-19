@@ -1,6 +1,6 @@
-# AGENTS.md (Panduan Utama AI Coding Agent — MasjidFin Frontend Next.js)
+# AGENTS.md (Panduan Utama AI Coding Agent — TakmirAmanah Frontend Next.js)
 
-Dokumen ini adalah sumber kebenaran operasional utama bagi setiap AI Coding Agent (Claude, Gemini, Cursor, Copilot, Windsurf) yang bekerja pada repositori **Frontend & BFF Next.js — MasjidFin SaaS (Manajemen Keuangan Masjid & Musholla Multi-Tenant)** menggunakan **Hexagonal Architecture + DDD + Atomic Design**.
+Dokumen ini adalah sumber kebenaran operasional utama bagi setiap AI Coding Agent (Claude, Gemini, Cursor, Copilot, Windsurf) yang bekerja pada repositori **Frontend & BFF Next.js — TakmirAmanah (Ekosistem TakmirDigital · LTMNU Kota Tangerang — Tata Kelola Akuntabilitas & Transparansi Keuangan Masjid-Musholla Berstandar ISAK 35)** menggunakan **Hexagonal Architecture + DDD + Atomic Design**.
 
 ---
 

@@ -6,23 +6,31 @@ import { ApiError } from "@/core/errors/ApiError";
 import { IDEMPOTENCY_KEY_HEADER } from "@/libs/constants/app";
 import { CreateCampaignUseCase } from "@/modules/donations/application/usecases/CreateCampaignUseCase";
 import { CreateDonationCheckoutUseCase } from "@/modules/donations/application/usecases/CreateDonationCheckoutUseCase";
+import { CreatePledgeUseCase } from "@/modules/donations/application/usecases/CreatePledgeUseCase";
+import { GetDonationReceiptUseCase } from "@/modules/donations/application/usecases/GetDonationReceiptUseCase";
 import { GetDonationStatusUseCase } from "@/modules/donations/application/usecases/GetDonationStatusUseCase";
+import { GetDonorAnnualSummaryUseCase } from "@/modules/donations/application/usecases/GetDonorAnnualSummaryUseCase";
 import { PaginateCampaignsUseCase } from "@/modules/donations/application/usecases/PaginateCampaignsUseCase";
 import { PaginateDonationsUseCase } from "@/modules/donations/application/usecases/PaginateDonationsUseCase";
+import { PaginatePledgesUseCase } from "@/modules/donations/application/usecases/PaginatePledgesUseCase";
 import { UpdateCampaignStatusUseCase } from "@/modules/donations/application/usecases/UpdateCampaignStatusUseCase";
 import type {
   BackendCampaignPayload,
   BackendDonationPayload,
+  BackendPledgePayload,
+  DonationReceiptResponseDTO,
 } from "@/modules/donations/domain/dto/DonationResponseDTO";
 import type { IDonationRepository } from "@/modules/donations/domain/interfaces/IDonationRepository";
 import { CampaignMapper } from "@/modules/donations/domain/mappers/CampaignMapper";
 import { DonationMapper } from "@/modules/donations/domain/mappers/DonationMapper";
+import { PledgeMapper } from "@/modules/donations/domain/mappers/PledgeMapper";
 import { DonationAuthorizationPolicy } from "@/modules/donations/domain/policies/DonationAuthorizationPolicy";
 import { DonationController } from "@/modules/donations/infrastructure/http/DonationController";
 import { DonationRepository } from "@/modules/donations/infrastructure/repo/DonationRepository";
 import {
   createCampaignSchema,
   createDonationCheckoutSchema,
+  createPledgeSchema,
   updateCampaignStatusSchema,
 } from "@/modules/donations/infrastructure/validators/donation.validator";
 
@@ -37,6 +45,46 @@ vi.mock("@/security/AuthContext", () => ({
 const UUID_CAMPAIGN = "11111111-1111-4111-8111-111111111111";
 const UUID_FUND = "22222222-2222-4222-8222-222222222222";
 const UUID_DONATION = "33333333-3333-4333-8333-333333333333";
+const UUID_PLEDGE = "44444444-4444-4444-8444-444444444444";
+
+function makeBackendPledge(
+  overrides: Partial<BackendPledgePayload> = {},
+): BackendPledgePayload {
+  return {
+    id: UUID_PLEDGE,
+    tenant_id: "tenant-1",
+    campaign_id: UUID_CAMPAIGN,
+    donor_name: "H. Ahmad Fauzi",
+    donor_contact: "081234567890",
+    amount: 250_000,
+    frequency: "MONTHLY",
+    status: "ACTIVE",
+    next_due_date: "2027-01-05",
+    ...overrides,
+  };
+}
+
+function makeSampleReceipt(
+  overrides: Partial<DonationReceiptResponseDTO> = {},
+): DonationReceiptResponseDTO {
+  return {
+    receiptNumber: "KWT-2026-0001",
+    donationId: UUID_DONATION,
+    mosqueName: "Masjid Al-Ikhlas",
+    mosqueAddress: "Jl. Masjid No. 1, Kota Tangerang",
+    campaignTitle: "Renovasi Kubah Masjid",
+    fundName: "Dana Pembangunan",
+    fundRestrictionType: "RESTRICTED",
+    donorName: "Ahmad Fauzi",
+    isAnonymous: false,
+    amount: 500_000,
+    formattedAmount: "Rp 500.000",
+    paymentMethod: "QRIS",
+    paidAt: "2026-12-18T08:00:00Z",
+    issuedAt: "2026-12-18T08:01:00Z",
+    ...overrides,
+  };
+}
 
 function makeBackendCampaign(
   overrides: Partial<BackendCampaignPayload> = {},
@@ -69,7 +117,7 @@ function makeBackendDonation(
     amount: 100_000,
     payment_method: "QRIS",
     status: "PENDING",
-    payment_url: "https://pay.masjidfin.id/inv/123",
+    payment_url: "https://pay.takmiramanah.id/inv/123",
     qr_string: "000201010212...",
     expires_at: "2026-12-17T23:59:59Z",
     paid_at: null,
@@ -82,6 +130,8 @@ function makeMockDonationRepo(
 ): IDonationRepository {
   const campaign = CampaignMapper.toDomain(makeBackendCampaign()).getValue();
   const donation = DonationMapper.toDomain(makeBackendDonation()).getValue();
+  const pledge = PledgeMapper.toDomain(makeBackendPledge()).getValue();
+  const receipt = makeSampleReceipt();
 
   return {
     paginateCampaigns: vi.fn(async () =>
@@ -107,6 +157,43 @@ function makeMockDonationRepo(
     ),
     createDonationCheckout: vi.fn(async () => Result.ok(donation)),
     getDonationById: vi.fn(async () => Result.ok(donation)),
+    getDonationReceipt: vi.fn(async () => Result.ok(receipt)),
+    getDonorAnnualSummary: vi.fn(async () =>
+      Result.ok({
+        donorName: "Ahmad Fauzi",
+        year: 2026,
+        totalDonationsCount: 2,
+        totalAmount: 750_000,
+        formattedTotalAmount: "Rp 750.000",
+        items: [
+          {
+            donationId: UUID_DONATION,
+            receiptNumber: "KWT-2026-0001",
+            campaignTitle: "Renovasi Kubah Masjid",
+            fundName: "Dana Pembangunan",
+            amount: 500_000,
+            formattedAmount: "Rp 500.000",
+            paidAt: "2026-12-18T08:00:00Z",
+          },
+          {
+            donationId: UUID_PLEDGE,
+            receiptNumber: "KWT-2026-0002",
+            campaignTitle: "Infaq Operasional",
+            fundName: "Dana Umum",
+            amount: 250_000,
+            formattedAmount: "Rp 250.000",
+            paidAt: "2026-12-19T08:00:00Z",
+          },
+        ],
+      }),
+    ),
+    createPledge: vi.fn(async () => Result.ok(pledge)),
+    paginatePledges: vi.fn(async () =>
+      Result.ok({
+        items: [pledge],
+        pagination: createPaginationMeta(1, 20, 1),
+      }),
+    ),
     ...overrides,
   };
 }
@@ -464,6 +551,180 @@ describe("Donations & Campaigns Module (Unit Tests — Triple-A)", () => {
       expect(patchStatusRes.status).toBe(200);
       expect(checkoutRes.status).toBe(201);
       expect(statusRes.status).toBe(200);
+    });
+  });
+
+  describe("Digital Receipt & Recurring Pledges (Triple-A)", () => {
+    it("GetDonationReceiptUseCase & GetDonorAnnualSummaryUseCase bekerja pada jalur positif & negatif", async () => {
+      // Arrange
+      const repo = makeMockDonationRepo();
+      const receiptUc = new GetDonationReceiptUseCase(repo);
+      const summaryUc = new GetDonorAnnualSummaryUseCase(repo);
+      const ownerCtx = {
+        userId: "u-1",
+        tenantId: "t-1",
+        role: "OWNER",
+      };
+
+      // Act — Positif
+      const receiptRes = await receiptUc.execute({
+        context: ownerCtx,
+        donationId: UUID_DONATION,
+      });
+      const summaryRes = await summaryUc.execute({
+        context: ownerCtx,
+        query: { donorName: "Ahmad Fauzi", year: 2026 },
+      });
+
+      // Assert — Positif
+      expect(receiptRes.isSuccess).toBe(true);
+      expect(receiptRes.getValue().formattedAmount).toBe("Rp 500.000");
+      expect(summaryRes.isSuccess).toBe(true);
+      expect(summaryRes.getValue().totalAmount).toBe(750_000);
+      expect(summaryRes.getValue().formattedTotalAmount).toBe("Rp 750.000");
+
+      // Act & Assert — Negatif (404 receipt tidak ditemukan & tahun tidak valid)
+      vi.mocked(repo.getDonationReceipt).mockResolvedValueOnce(Result.ok(null));
+      const missingRes = await receiptUc.execute({
+        context: ownerCtx,
+        donationId: UUID_DONATION,
+      });
+      expect(missingRes.isFailure).toBe(true);
+      expect(missingRes.getError().statusCode).toBe(404);
+
+      const badYearRes = await summaryUc.execute({
+        context: ownerCtx,
+        query: { donorName: "Ahmad", year: 1990 },
+      });
+      expect(badYearRes.isFailure).toBe(true);
+      expect(badYearRes.getError().statusCode).toBe(400);
+    });
+
+    it("CreatePledgeUseCase, PaginatePledgesUseCase, validator, & DonationController receipt/pledges (positif & negatif)", async () => {
+      // Arrange
+      const repo = makeMockDonationRepo();
+      const createPledgeUc = new CreatePledgeUseCase(repo);
+      const paginatePledgesUc = new PaginatePledgesUseCase(repo);
+      const treasurerCtx = {
+        userId: "u-2",
+        tenantId: "t-1",
+        role: "TREASURER",
+      };
+
+      // Act & Assert — Validator positif vs negatif (tolak float & nominal <= 0)
+      expect(
+        createPledgeSchema.safeParse({
+          campaignId: UUID_CAMPAIGN,
+          donorName: "H. Ahmad Fauzi",
+          amount: 250_000,
+          frequency: "MONTHLY",
+          nextDueDate: "2027-01-05",
+        }).success,
+      ).toBe(true);
+      expect(
+        createPledgeSchema.safeParse({
+          campaignId: UUID_CAMPAIGN,
+          donorName: "H. Ahmad",
+          amount: 250.5,
+          frequency: "MONTHLY",
+          nextDueDate: "2027-01-05",
+        }).success,
+      ).toBe(false);
+
+      // Act — UseCase positif
+      const createdRes = await createPledgeUc.execute({
+        context: treasurerCtx,
+        dto: {
+          campaignId: UUID_CAMPAIGN,
+          donorName: "H. Ahmad Fauzi",
+          donorContact: "081234567890",
+          amount: 250_000,
+          frequency: "MONTHLY",
+          nextDueDate: "2027-01-05",
+        },
+        idempotencyKey: "idem-pledge-1",
+      });
+      const listedRes = await paginatePledgesUc.execute({
+        context: treasurerCtx,
+        query: { page: 1, limit: 10 },
+      });
+
+      // Assert — Positif
+      expect(createdRes.isSuccess).toBe(true);
+      expect(createdRes.getValue().formattedAmount).toBe("Rp 250.000");
+      expect(listedRes.isSuccess).toBe(true);
+      expect(listedRes.getValue().items).toHaveLength(1);
+
+      // Act & Assert — Negatif: AUDITOR ditolak 403 saat membuat ikrar, nominal 0 ditolak
+      const auditorRes = await createPledgeUc.execute({
+        context: { userId: "u-aud", tenantId: "t-1", role: "AUDITOR" },
+        dto: {
+          campaignId: UUID_CAMPAIGN,
+          donorName: "H. Ahmad",
+          amount: 100_000,
+          frequency: "MONTHLY",
+          nextDueDate: "2027-01-05",
+        },
+      });
+      expect(auditorRes.isFailure).toBe(true);
+      expect(auditorRes.getError().statusCode).toBe(403);
+
+      const zeroRes = await createPledgeUc.execute({
+        context: treasurerCtx,
+        dto: {
+          campaignId: UUID_CAMPAIGN,
+          donorName: "H. Ahmad",
+          amount: 0,
+          frequency: "MONTHLY",
+          nextDueDate: "2027-01-05",
+        },
+      });
+      expect(zeroRes.isFailure).toBe(true);
+
+      // Controller endpoints: GET receipt, GET pledges, POST pledges
+      getAuthContextMock.mockResolvedValue({
+        userId: "u-2",
+        tenantId: "t-1",
+        role: "TREASURER",
+        accessToken: "jwt-123",
+      });
+      const controller = new DonationController({
+        paginateCampaignsUseCase: new PaginateCampaignsUseCase(repo),
+        createCampaignUseCase: new CreateCampaignUseCase(repo),
+        updateCampaignStatusUseCase: new UpdateCampaignStatusUseCase(repo),
+        paginateDonationsUseCase: new PaginateDonationsUseCase(repo),
+        createDonationCheckoutUseCase: new CreateDonationCheckoutUseCase(repo),
+        getDonationStatusUseCase: new GetDonationStatusUseCase(repo),
+        getDonationReceiptUseCase: new GetDonationReceiptUseCase(repo),
+        createPledgeUseCase: new CreatePledgeUseCase(repo),
+        paginatePledgesUseCase: new PaginatePledgesUseCase(repo),
+        donationRepository: repo,
+      });
+
+      const receiptHttpRes = await controller.getDonationReceipt(
+        new Request(`http://localhost/api/donations/${UUID_DONATION}/receipt`),
+        { id: UUID_DONATION },
+      );
+      const listPledgesHttpRes = await controller.paginatePledges(
+        new Request("http://localhost/api/pledges?page=1&limit=10"),
+      );
+      const createPledgeHttpRes = await controller.createPledge(
+        new Request("http://localhost/api/pledges", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaignId: UUID_CAMPAIGN,
+            donorName: "H. Ahmad Fauzi",
+            amount: 250_000,
+            frequency: "MONTHLY",
+            nextDueDate: "2027-01-05",
+          }),
+        }),
+      );
+
+      expect(receiptHttpRes.status).toBe(200);
+      expect(listPledgesHttpRes.status).toBe(200);
+      expect(createPledgeHttpRes.status).toBe(201);
     });
   });
 });

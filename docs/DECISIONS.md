@@ -33,10 +33,25 @@ Catatan keputusan arsitektur frontend & BFF agar konsisten di seluruh sesi penge
 - **Tanggal:** 2026-12-17
 - **Status:** Accepted
 - **Keputusan:** Mengimplementasikan PWA (`src/app/manifest.ts`, `public/sw.js`, `PwaInstallBanner`, `OfflineIndicator`) untuk pengalaman layaknya aplikasi native pada Mobile (`< 640px`) dan Tablet (`640px–1023px`), dengan kebijakan Service Worker **Network-Only** untuk seluruh endpoint `/api/auth/*`, `/api/files/*`, dan mutasi finansial.
-- **Alasan:** Pengurus DKM (Bendahara/Ketua) mayoritas mengakses aplikasi dari HP atau Tablet di masjid. PWA menghilangkan friksi distribusi App Store/Play Store, sementara kebijakan *Network-Only* pada API sensitif mencegah kebocoran data lintas-tenant di cache perangkat bersama dan menghindari konflik saldo akuntansi Double-Entry akibat sinkronisasi offline.
+- **Alasan:** Pengurus DKM mayoritas mengakses aplikasi dari HP atau Tablet di masjid. PWA menghilangkan friksi distribusi toko aplikasi, sementara kebijakan *Network-Only* mencegah kebocoran data lintas-tenant di cache perangkat bersama.
 
 ## ADR-FE-007: Pemisahan UI Platform (`SUPER_ADMIN`, `ADMIN_LTMNU`) dan Otonomi Keuangan Tenant Masjid/Musholla
 - **Tanggal:** 2026-12-18
 - **Status:** Accepted
 - **Keputusan:** Memisahkan secara tegas pengalaman UI, navigasi sidebar/bottom-nav, dashboard, dan otorisasi API antara **Role Platform/Organisasi Non-Masjid** (`SUPER_ADMIN`, `ADMIN_LTMNU` dengan `tenantId = null`) dan **Role Otonom Tenant Masjid/Musholla** (`OWNER`, `TREASURER`, `AUDITOR`, `STAFF` dengan `tenantId = UUID`).
-- **Alasan:** MasjidFin adalah sistem SaaS di mana keuangan bersifat **otonom** dan hanya dimiliki serta dikelola oleh masing-masing masjid/musholla. `SUPER_ADMIN` dan `ADMIN_LTMNU` tidak memiliki entitas masjid dan tidak boleh mencampuri atau mengakses buku besar/kas privat masjid, melainkan berfokus pada tata kelola platform, verifikasi tenant, pembinaan direktori, dan kesehatan layanan.
+- **Alasan:** Keuangan masjid bersifat otonom milik masing-masing DKM. `SUPER_ADMIN` dan `ADMIN_LTMNU` mengelola platform, direktori, dan pembinaan tanpa mengintervensi buku besar privat masjid.
+
+## ADR-FE-008: Split-Screen Auth Shell & Session Enrichment via Golang `GET /api/v1/tenants/session`
+- **Tanggal:** 2026-12-18
+- **Status:** Accepted
+- **Keputusan:** Mengadopsi desain halaman autentikasi *Split-Screen 12 Kolom* (`AuthShellCard` + `TenantContextBadge`) serta memperkaya sesi login `takmir_session` dengan memanggil `GET /api/v1/tenants/session` di Golang `tenant-iam-service` (disimpan ke dual-cookie HttpOnly `takmir_session` + `takmir_ctx`).
+- **Alasan:** Meresolusi peran keuangan spesifik (`OWNER`, `TREASURER`, `AUDITOR`, `STAFF`) dari peran dasar `PENGURUS_MASJID` tanpa memanggil `takmir-digital` secara langsung dari frontend.
+
+## ADR-FE-009: Resolusi Audit Siklus ISAK 35 — Batas Kewenangan Draft `STAFF`, Alur `REJECT`, & Paritas Data Real
+- **Tanggal:** 2026-12-18
+- **Status:** Accepted
+- **Keputusan:**
+  1. **Kewenangan `STAFF`:** Role `STAFF` diizinkan membuka form catatan harian hanya untuk menyimpan jurnal berstatus **`DRAFT`** (belum memengaruhi buku besar). Hanya `TREASURER` dan `OWNER` yang dapat mem-posting/mengajukan `DRAFT` (`POST /api/journals/[id]/submit`).
+  2. **Penolakan Pengeluaran (`REJECT`):** Pengajuan `PENDING_APPROVAL` wajib memiliki jalur penolakan resmi (`POST /api/journals/[id]/reject`) oleh `OWNER` dengan alasan tertulis (`rejectionReason`), mengubah status menjadi `REJECTED` tanpa menghapus jejak pengajuan.
+  3. **Zero Static Mock Data di Dashboard Produksi:** Seluruh dashboard (`PengawasDashboardView`, `StaffDashboardView`, `MonitoringView`, dan `/dashboard/adoption`) wajib mengambil data real dari endpoint BFF/Golang API Gateway, serta seluruh tautan Mode Layar TV wajib menggunakan slug dinamis `/public/[slug]/tv`.
+- **Alasan:** Menutup seluruh temuan P0 & P1 pada `AUDIT.md` agar tidak ada konflik izin `403`, rute `404`, maupun angka statis yang menyesatkan pengurus masjid saat produksi.

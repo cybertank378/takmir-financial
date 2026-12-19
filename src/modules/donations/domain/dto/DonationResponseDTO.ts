@@ -3,6 +3,10 @@ import type {
   DonationPaymentMethod,
   DonationStatus,
 } from "@/modules/donations/domain/entities/DonationEntity";
+import type {
+  PledgeFrequency,
+  PledgeStatus,
+} from "@/modules/donations/domain/entities/PledgeEntity";
 
 export interface BackendCampaignPayload {
   id: string;
@@ -83,4 +87,72 @@ export interface DonationResponseDTO {
   qrString: string | null;
   expiresAt: string | null;
   paidAt: string | null;
+}
+
+export interface DonationReceiptResponseDTO {
+  readonly receiptNumber: string;
+  readonly donationId: string;
+  readonly mosqueName: string;
+  readonly mosqueAddress: string | null;
+  readonly campaignTitle: string;
+  readonly fundName: string;
+  readonly fundRestrictionType: "UNRESTRICTED" | "RESTRICTED";
+  readonly donorName: string;
+  readonly isAnonymous: boolean;
+  readonly amount: number;
+  readonly formattedAmount: string;
+  readonly paymentMethod: DonationPaymentMethod;
+  readonly paidAt: string;
+  readonly issuedAt: string;
+}
+
+export interface DonorAnnualSummaryItemDTO {
+  readonly donationId: string;
+  readonly receiptNumber: string;
+  readonly campaignTitle: string;
+  readonly fundName: string;
+  readonly amount: number;
+  readonly formattedAmount: string;
+  readonly paidAt: string;
+}
+
+export interface DonorAnnualSummaryResponseDTO {
+  readonly donorName: string;
+  readonly year: number;
+  readonly totalDonationsCount: number;
+  readonly totalAmount: number;
+  readonly formattedTotalAmount: string;
+  readonly items: readonly DonorAnnualSummaryItemDTO[];
+}
+
+export interface BackendPledgePayload {
+  readonly id: string;
+  readonly tenant_id?: string;
+  readonly tenantId?: string;
+  readonly campaign_id?: string;
+  readonly campaignId?: string;
+  readonly donor_name?: string;
+  readonly donorName?: string;
+  readonly donor_contact?: string | null;
+  readonly donorContact?: string | null;
+  readonly amount: number;
+  readonly frequency: PledgeFrequency;
+  readonly status: PledgeStatus;
+  readonly next_due_date?: string;
+  readonly nextDueDate?: string;
+  readonly created_at?: string;
+  readonly updated_at?: string;
+}
+
+export interface PledgeResponseDTO {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly campaignId: string;
+  readonly donorName: string;
+  readonly donorContact: string | null;
+  readonly amount: number;
+  readonly formattedAmount: string;
+  readonly frequency: PledgeFrequency;
+  readonly status: PledgeStatus;
+  readonly nextDueDate: string;
 }

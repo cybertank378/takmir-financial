@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { KeyRound, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import type { ResetPasswordRequestDTO } from "@/modules/auth/domain/dto/AuthRequestDTO";
@@ -12,22 +12,37 @@ import FormLayout from "@/shared-ui/components/Form/FormLayout";
 import TextField from "@/shared-ui/components/TextField";
 
 export interface ResetPasswordFormViewProps {
-  readonly token: string;
+  readonly initialEmail?: string;
+  readonly initialOtp?: string;
   readonly isLoading?: boolean;
   readonly onSubmit: (payload: ResetPasswordRequestDTO) => Promise<void> | void;
 }
 
 export function ResetPasswordFormView({
-  token,
+  initialEmail = "",
+  initialOtp = "",
   isLoading = false,
   onSubmit,
 }: ResetPasswordFormViewProps) {
+  const [email, setEmail] = useState(initialEmail);
+  const [otp, setOtp] = useState(initialOtp);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | undefined>();
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const cleanedEmail = email.trim();
+    const cleanedOtp = otp.trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      setError("Format email tidak valid");
+      return;
+    }
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      setError("Kode OTP wajib berupa 6 digit angka");
+      return;
+    }
     if (newPassword.length < 8) {
       setError("Kata sandi baru minimal 8 karakter");
       return;
@@ -37,16 +52,49 @@ export function ResetPasswordFormView({
       return;
     }
     setError(undefined);
-    await onSubmit({ token, newPassword });
+    await onSubmit({
+      email: cleanedEmail,
+      otp: cleanedOtp,
+      newPassword,
+      confirmPassword,
+    });
   };
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <FormLayout
         title="Atur Ulang Kata Sandi"
-        subtitle="Buat kata sandi baru yang kuat untuk akun pengurus MasjidFin Anda."
+        subtitle="Masukkan email, kode OTP 6 digit, dan buat kata sandi baru yang kuat."
         className="p-0 shadow-none"
       >
+        <FormControl>
+          <TextField
+            label="Email"
+            type="email"
+            placeholder="bendahara@masjid.id"
+            leftIcon={Mail}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={isLoading}
+            required
+          />
+        </FormControl>
+
+        <FormControl>
+          <TextField
+            label="Kode OTP (6 Digit)"
+            type="text"
+            inputMode="numeric"
+            placeholder="123456"
+            leftIcon={KeyRound}
+            maxLengthValue={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+            disabled={isLoading}
+            required
+          />
+        </FormControl>
+
         <FormControl>
           <TextField
             label="Kata Sandi Baru"
@@ -91,7 +139,7 @@ export function ResetPasswordFormView({
             variant="primary"
             size="lg"
             loading={isLoading}
-            className="w-full"
+            className="min-h-11 w-full"
           >
             Simpan Kata Sandi Baru
           </Button>

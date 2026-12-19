@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MasjidFin — Keuangan Masjid ISAK 35",
-    short_name: "MasjidFin",
+    name: "TakmirAmanah — Keuangan Masjid & Musholla ISAK 35",
+    short_name: "TakmirAmanah",
     description:
-      "Aplikasi Manajemen Keuangan & Transparansi Masjid/Musholla Multi-Tenant berbasis ISAK 35.",
+      "Tata Kelola Akuntabilitas & Transparansi Keuangan Masjid-Musholla Berstandar ISAK 35.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

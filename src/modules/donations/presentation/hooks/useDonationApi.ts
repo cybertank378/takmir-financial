@@ -5,13 +5,17 @@ import type { PaginationMeta } from "@/core/types/ApiResponse";
 import type {
   CreateCampaignRequestDTO,
   CreateDonationCheckoutRequestDTO,
+  CreatePledgeRequestDTO,
   PaginateCampaignsQueryDTO,
   PaginateDonationsQueryDTO,
+  PaginatePledgesQueryDTO,
   UpdateCampaignStatusRequestDTO,
 } from "@/modules/donations/domain/dto/DonationRequestDTO";
 import type {
   CampaignResponseDTO,
+  DonationReceiptResponseDTO,
   DonationResponseDTO,
+  PledgeResponseDTO,
 } from "@/modules/donations/domain/dto/DonationResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
 
@@ -209,6 +213,82 @@ export function useDonationApi() {
     [],
   );
 
+  const getDonationReceipt = useCallback(
+    async (id: string): Promise<DonationReceiptResponseDTO> => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await api.get<DonationReceiptResponseDTO>(
+          `/api/donations/${id}/receipt`,
+        );
+        return res.data;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat kwitansi donasi resmi";
+        setError(msg);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
+  const paginatePledges = useCallback(
+    async (
+      query: Partial<PaginatePledgesQueryDTO> = {},
+    ): Promise<{
+      items: PledgeResponseDTO[];
+      pagination: PaginationMeta | undefined;
+    }> => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const qs = buildQs(
+          query as Record<string, string | number | boolean | undefined>,
+        );
+        const res = await api.get<PledgeResponseDTO[]>(`/api/pledges${qs}`);
+        return {
+          items: res.data,
+          pagination: res.meta?.pagination,
+        };
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat daftar ikrar donatur";
+        setError(msg);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
+  const createPledge = useCallback(
+    async (dto: CreatePledgeRequestDTO): Promise<PledgeResponseDTO> => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await api.post<PledgeResponseDTO>("/api/pledges", dto);
+        return res.data;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Gagal mencatat ikrar donasi rutin";
+        setError(msg);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
   return {
     isLoading,
     error,
@@ -219,5 +299,8 @@ export function useDonationApi() {
     paginateDonations,
     createDonationCheckout,
     getDonationStatus,
+    getDonationReceipt,
+    paginatePledges,
+    createPledge,
   };
 }

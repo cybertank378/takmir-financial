@@ -1,4 +1,9 @@
+import { ChangePasswordUseCase } from "@/modules/auth/application/usecases/ChangePasswordUseCase";
+import { DemoLoginUseCase } from "@/modules/auth/application/usecases/DemoLoginUseCase";
 import { ForgotPasswordUseCase } from "@/modules/auth/application/usecases/ForgotPasswordUseCase";
+import { GetCurrentSessionUseCase } from "@/modules/auth/application/usecases/GetCurrentSessionUseCase";
+import { GetDemoPersonasUseCase } from "@/modules/auth/application/usecases/GetDemoPersonasUseCase";
+import { GetTenantContextUseCase } from "@/modules/auth/application/usecases/GetTenantContextUseCase";
 import { LoginUseCase } from "@/modules/auth/application/usecases/LoginUseCase";
 import { LogoutUseCase } from "@/modules/auth/application/usecases/LogoutUseCase";
 import { RefreshTokenUseCase } from "@/modules/auth/application/usecases/RefreshTokenUseCase";
@@ -19,5 +24,10 @@ export function createAuthController(): AuthController {
     verifyEmailUseCase: new VerifyEmailUseCase(authRepository),
     forgotPasswordUseCase: new ForgotPasswordUseCase(authRepository),
     resetPasswordUseCase: new ResetPasswordUseCase(authRepository),
+    changePasswordUseCase: new ChangePasswordUseCase(authRepository),
+    getCurrentSessionUseCase: new GetCurrentSessionUseCase(authRepository),
+    getTenantContextUseCase: new GetTenantContextUseCase(authRepository),
+    getDemoPersonasUseCase: new GetDemoPersonasUseCase(authRepository),
+    demoLoginUseCase: new DemoLoginUseCase(authRepository),
   });
 }

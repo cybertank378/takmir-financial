@@ -5,10 +5,12 @@ import type { PaginationMeta } from "@/core/types/ApiResponse";
 import type {
   CloseFiscalPeriodRequestDTO,
   CreateJournalRequestDTO,
+  RejectJournalRequestDTO,
   ReverseJournalRequestDTO,
 } from "@/modules/journals/domain/dto/JournalRequestDTO";
 import type {
   CloseFiscalPeriodResponseDTO,
+  FiscalPeriodDTO,
   JournalEntryResponseDTO,
 } from "@/modules/journals/domain/dto/JournalResponseDTO";
 import { createApiExecutor } from "@/shared/lib/api/createApiExecutor";
@@ -114,6 +116,40 @@ export function useJournalApi() {
     [run],
   );
 
+  const submitDraft = useCallback(
+    (id: string, idempotencyKey?: string) =>
+      run(async () => {
+        const res = await journalApi.post<JournalEntryResponseDTO>(
+          `/${id}/submit`,
+          {},
+          { idempotencyKey },
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
+  const rejectJournal = useCallback(
+    (id: string, reason: string) =>
+      run(async () => {
+        const res = await journalApi.post<
+          JournalEntryResponseDTO,
+          RejectJournalRequestDTO
+        >(`/${id}/reject`, { reason });
+        return res.data;
+      }),
+    [run],
+  );
+
+  const listFiscalPeriods = useCallback(
+    () =>
+      run(async () => {
+        const res = await periodApi.get<FiscalPeriodDTO[]>("");
+        return Array.isArray(res.data) ? res.data : [];
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
@@ -121,7 +157,10 @@ export function useJournalApi() {
     getById,
     create,
     approve,
+    submitDraft,
+    rejectJournal,
     reverse,
     closeFiscalPeriod,
+    listFiscalPeriods,
   };
 }

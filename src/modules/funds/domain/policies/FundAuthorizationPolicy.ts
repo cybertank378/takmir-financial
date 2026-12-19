@@ -10,4 +10,10 @@ export const FundAuthorizationPolicy = {
   ): Promise<Result<void, AppError>> {
     return evaluatePolicy(context, Permissions.FUNDS_READ);
   },
+
+  canWrite(
+    context: AuthorizationContext | null | undefined,
+  ): Promise<Result<void, AppError>> {
+    return evaluatePolicy(context, Permissions.FUNDS_WRITE);
+  },
 };

@@ -13,12 +13,18 @@ export default function OfflinePage() {
         </div>
 
         <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#059669] text-[10px] font-bold text-white">
+              TA
+            </span>
+            <span>TakmirAmanah</span>
+          </div>
           <h1 className="text-xl font-bold text-[var(--color-text-primary)]">
             Koneksi Internet Terputus
           </h1>
           <p className="text-sm text-[var(--color-text-secondary)]">
-            Demi keamanan data keuangan masjid, transaksi dan laporan hanya
-            dapat diakses saat perangkat terhubung ke internet.
+            Demi keamanan data keuangan masjid di TakmirAmanah, transaksi dan
+            laporan hanya dapat diakses saat perangkat terhubung ke internet.
           </p>
         </div>
 

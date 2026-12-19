@@ -9,12 +9,17 @@ import type { AppError } from "@/core/errors/AppError";
 import { buildPaginationQuery } from "@/libs/buildPaginationQuery";
 import { CONSTANTS_API } from "@/libs/constants/api";
 import {
+  IDEMPOTENCY_KEY_HEADER,
   REQUEST_ID_HEADER,
   TENANT_ID_HEADER,
   TENANT_SLUG_HEADER,
 } from "@/libs/constants/app";
 import { getRequestContext } from "@/libs/requestContext";
-import type { PaginateFundsQueryDTO } from "@/modules/funds/domain/dto/FundRequestDTO";
+import type {
+  CreateFundRequestDTO,
+  PaginateFundsQueryDTO,
+  UpdateFundRequestDTO,
+} from "@/modules/funds/domain/dto/FundRequestDTO";
 import type {
   BackendFundPayload,
   BackendFundSummaryPayload,
@@ -48,7 +53,9 @@ export class FundRepository implements IFundRepository {
     this.baseUrl = baseUrl.replace(/\/$/, "");
   }
 
-  private async buildHeaders(): Promise<Record<string, string>> {
+  private async buildHeaders(
+    idempotencyKey?: string,
+  ): Promise<Record<string, string>> {
     const ctx = getRequestContext();
     const session = await getAuthContext();
     const tenantSlug =
@@ -61,6 +68,7 @@ export class FundRepository implements IFundRepository {
       ...(ctx?.requestId ? { [REQUEST_ID_HEADER]: ctx.requestId } : {}),
       ...(tenantSlug ? { [TENANT_SLUG_HEADER]: tenantSlug } : {}),
       ...(tenantId ? { [TENANT_ID_HEADER]: tenantId } : {}),
+      ...(idempotencyKey ? { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } : {}),
       ...(session?.accessToken
         ? {
             Authorization: `Bearer ${session.accessToken}`,
@@ -72,11 +80,16 @@ export class FundRepository implements IFundRepository {
 
   private async requestGateway<T>(
     path: string,
+    init: RequestInit = { method: "GET" },
+    idempotencyKey?: string,
   ): Promise<Result<GatewayEnvelope<T>, AppError>> {
     try {
       const response = await fetch(`${this.baseUrl}${path}`, {
-        method: "GET",
-        headers: await this.buildHeaders(),
+        ...init,
+        headers: {
+          ...(await this.buildHeaders(idempotencyKey)),
+          ...(init.headers as Record<string, string> | undefined),
+        },
       });
 
       const rawText = await response.text();
@@ -126,15 +139,20 @@ export class FundRepository implements IFundRepository {
       ? `${CONSTANTS_API.LEDGER.FUNDS}?${qs}`
       : CONSTANTS_API.LEDGER.FUNDS;
 
-    const res = await this.requestGateway<BackendFundPayload[]>(path);
+    const res = await this.requestGateway<
+      BackendFundPayload[] | { items?: BackendFundPayload[] }
+    >(path);
     if (res.isFailure) {
       return Result.fail(res.getError());
     }
 
     const envelope = res.getValue();
+    const rawItems = Array.isArray(envelope.data)
+      ? envelope.data
+      : (envelope.data?.items ?? []);
     const entities: FundEntity[] = [];
 
-    for (const item of envelope.data ?? []) {
+    for (const item of rawItems) {
       const mapped = FundMapper.toDomain(item);
       if (mapped.isFailure) {
         return Result.fail(mapped.getError());
@@ -179,9 +197,95 @@ export class FundRepository implements IFundRepository {
       CONSTANTS_API.LEDGER.FUND_SUMMARY,
     );
     if (res.isFailure) {
+      if (res.getError().statusCode === 404) {
+        const listRes = await this.paginate({ page: 1, limit: 100 });
+        if (listRes.isFailure) {
+          return Result.fail(listRes.getError());
+        }
+        const items = listRes.getValue().items;
+        let unrestrictedBalance = 0;
+        let restrictedBalance = 0;
+        for (const fund of items) {
+          if (fund.restrictionType === "RESTRICTED") {
+            restrictedBalance += fund.balance.amount;
+          } else {
+            unrestrictedBalance += fund.balance.amount;
+          }
+        }
+        return Result.ok({
+          unrestrictedBalance,
+          restrictedBalance,
+          totalBalance: unrestrictedBalance + restrictedBalance,
+          fundsCount: items.length,
+        });
+      }
       return Result.fail(res.getError());
     }
 
     return Result.ok(FundMapper.toSummaryDTO(res.getValue().data ?? {}));
+  }
+
+  public async create(
+    dto: CreateFundRequestDTO,
+    idempotencyKey?: string,
+  ): Promise<Result<FundEntity, AppError>> {
+    const res = await this.requestGateway<BackendFundPayload>(
+      CONSTANTS_API.LEDGER.FUNDS,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          code: dto.code,
+          name: dto.name,
+          restriction_type: dto.restrictionType,
+        }),
+      },
+      idempotencyKey || crypto.randomUUID(),
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+
+    const data = res.getValue().data;
+    if (!data) {
+      return Result.fail(
+        new ApiError("Respon pembuatan pos dana tidak valid", {
+          statusCode: 502,
+        }),
+      );
+    }
+    return FundMapper.toDomain(data);
+  }
+
+  public async update(
+    id: string,
+    dto: UpdateFundRequestDTO,
+  ): Promise<Result<FundEntity, AppError>> {
+    const res = await this.requestGateway<BackendFundPayload>(
+      CONSTANTS_API.LEDGER.FUND_BY_ID(id),
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.restrictionType !== undefined
+            ? { restriction_type: dto.restrictionType }
+            : {}),
+          ...(dto.isActive !== undefined ? { is_active: dto.isActive } : {}),
+        }),
+      },
+      crypto.randomUUID(),
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+
+    const data = res.getValue().data;
+    if (!data) {
+      return Result.fail(
+        new ApiError("Respon pembaruan pos dana tidak valid", {
+          statusCode: 502,
+        }),
+      );
+    }
+    return FundMapper.toDomain(data);
   }
 }
