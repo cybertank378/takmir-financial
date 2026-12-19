@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { TakmirDigitalIdentityCard } from "@/sections/mosques/molecules/TakmirDigitalIdentityCard";
+
+vi.mock("@/modules/mosques/presentation/utils/styledQrGenerator", () => ({
+  generateStyledLtmnuQrDataUrl: vi.fn(
+    async () => "data:image/png;base64,MOCK_QR_DATA",
+  ),
+}));
 
 const MOCK_MOSQUE: MosqueResponseDTO = {
   id: "01950000-0000-7000-8000-000000000001",
@@ -17,8 +23,8 @@ const MOCK_MOSQUE: MosqueResponseDTO = {
   customDomainStatus: "UNCONFIGURED",
   customDomainVerifyToken: null,
   customDomainVerifiedAt: null,
-  address: "Jl. Raya Merdeka No. 12, Sukasari",
-  fullAddress: "Jl. Raya Merdeka No. 12, Sukasari",
+  address: "Jl. Raya Merdeka No. 12, Sukasari, 15111",
+  fullAddress: "Jl. Raya Merdeka No. 12, Sukasari, 15111",
   postalCode: "15111",
   region: "Sukasari, Tangerang",
   districtName: "Tangerang",
@@ -31,6 +37,9 @@ const MOCK_MOSQUE: MosqueResponseDTO = {
   keNuanIdentity: "Aswaja An-Nahdliyah",
   verificationStatus: "TERVERIFIKASI",
   publicationStatus: "DISETUJUI",
+  verifiedAt: "2026-06-15T10:00:00Z",
+  ltmnuTier: "T2",
+  qrEligible: true,
   completionPercentage: 95,
   phone: "021-5551234",
   email: "dkm@alikhlas.or.id",
@@ -53,7 +62,7 @@ const MOCK_MOSQUE: MosqueResponseDTO = {
 };
 
 describe("TakmirDigitalIdentityCard (Triple-A)", () => {
-  it("merender data induk TakmirDigital secara lengkap dan memicu sinkronisasi master", () => {
+  it("merender LtmnuTierBadge, menghindari duplikasi kode pos, menampilkan panel QR Resmi dan membuka Modal Kartu QR", async () => {
     // Arrange
     const onRefreshMaster = vi.fn();
 
@@ -68,32 +77,53 @@ describe("TakmirDigitalIdentityCard (Triple-A)", () => {
 
     // Assert
     expect(screen.getByText("Masjid Agung Al-Ikhlas (Demo)")).toBeTruthy();
-    expect(screen.getByText("LTMNU-MA-T2 36710100001")).toBeTruthy();
+    expect(screen.getByText("T2 · Terpublikasi + QR LTMNU")).toBeTruthy();
     expect(screen.getByText("01.4.13.02.0001")).toBeTruthy();
     expect(screen.getByText("Sukasari, Tangerang")).toBeTruthy();
-    expect(screen.getByText("Masjid Agung")).toBeTruthy();
     expect(screen.getByText("95%")).toBeTruthy();
 
-    const syncButton = screen.getByRole("button", {
-      name: /Sinkronkan dari TakmirDigital/i,
+    // Tidak menduplikasi kode pos 15111 jika fullAddress sudah mengandung 15111
+    expect(
+      screen.getByText("Jl. Raya Merdeka No. 12, Sukasari, 15111"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/\(15111\)/)).toBeNull();
+
+    // Panel QR Resmi muncul & gambar QR dimuat
+    await waitFor(() => {
+      expect(
+        screen.getByAltText("QR Registrasi LTMNU LTMNU-MA-T2 36710100001"),
+      ).toBeTruthy();
     });
-    fireEvent.click(syncButton);
+
+    // Klik Lihat Kartu QR membuka MosqueOfficialQrModal
+    fireEvent.click(screen.getByRole("button", { name: /Lihat Kartu QR/i }));
+    expect(
+      screen.getByText("Kartu QR Code Registrasi Resmi LTMNU"),
+    ).toBeTruthy();
+    expect(screen.getByText("SCAN DI SINI")).toBeTruthy();
+
+    // Sinkronisasi master tetap bekerja
+    fireEvent.click(
+      screen.getByRole("button", { name: /Sinkronkan dari TakmirDigital/i }),
+    );
     expect(onRefreshMaster).toHaveBeenCalledTimes(1);
   });
 
-  it("menampilkan fallback Belum Terdaftar saat nomor SIMAS kosong dan menonaktifkan tombol saat sinkronisasi berjalan", () => {
+  it("menolak menampilkan QR & Unduh PDF saat status BELUM_TERVERIFIKASI (kasus negatif) serta menonaktifkan sync saat loading", () => {
     // Arrange
-    const unverifiedSimas: MosqueResponseDTO = {
+    const unverifiedMosque: MosqueResponseDTO = {
       ...MOCK_MOSQUE,
       simasRegistered: false,
       simasNumber: null,
+      verificationStatus: "DIAJUKAN",
+      qrEligible: false,
       completionPercentage: 40,
     };
 
     // Act
     render(
       <TakmirDigitalIdentityCard
-        mosque={unverifiedSimas}
+        mosque={unverifiedMosque}
         isSyncing={true}
         onRefreshMaster={vi.fn()}
       />,
@@ -101,6 +131,12 @@ describe("TakmirDigitalIdentityCard (Triple-A)", () => {
 
     // Assert
     expect(screen.getByText("Belum Terdaftar")).toBeTruthy();
+    expect(
+      screen.getByText(/QR Code & Sticker Registrasi LTMNU belum diterbitkan/i),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Unduh PDF/i })).toBeNull();
+    expect(screen.queryByAltText(/QR Registrasi LTMNU/i)).toBeNull();
+
     const syncButton = screen.getAllByRole("button")[0] as HTMLButtonElement;
     expect(syncButton.disabled).toBe(true);
   });

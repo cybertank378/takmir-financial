@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -12,7 +13,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CsvExportAdapter } from "@/core/utils/CsvExportAdapter";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import {
+  isMosqueQrEligible,
+  parseLtmnuRegistrationTier,
+} from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
+import { LtmnuTierBadge } from "@/sections/mosques/atoms/LtmnuTierBadge";
+import {
+  MosqueOfficialQrModal,
+  type MosqueOfficialQrTarget,
+} from "@/sections/mosques/molecules/MosqueOfficialQrModal";
 import { ROUTES } from "@/shared/constants/routes";
 import Badge from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
@@ -100,6 +110,7 @@ export function MosqueDirectoryView({
   const [currentPage, setCurrentPage] = useState(1);
   const [tenantToSuspend, setTenantToSuspend] =
     useState<MosqueResponseDTO | null>(null);
+  const [qrTarget, setQrTarget] = useState<MosqueOfficialQrTarget | null>(null);
 
   const loadMosques = useCallback(async () => {
     try {
@@ -376,16 +387,27 @@ export function MosqueDirectoryView({
                   {pagedMosques.map((tenant) => {
                     const pill = getStatusPillProps(tenant.status);
                     const isActive = tenant.status.toUpperCase() === "ACTIVE";
-                    const subtitleParts = [
-                      tenant.mosqueCode,
-                      tenant.region,
-                    ].filter(Boolean);
+                    const ltmnuCode =
+                      tenant.ltmnuCode ?? tenant.mosqueCode ?? "";
+                    const qrEligible =
+                      tenant.qrEligible ??
+                      isMosqueQrEligible(tenant.verificationStatus, ltmnuCode);
+                    const ltmnuTier =
+                      tenant.ltmnuTier ??
+                      parseLtmnuRegistrationTier(
+                        ltmnuCode,
+                        tenant.verificationStatus,
+                        tenant.publicationStatus,
+                      );
+                    const subtitleParts = [ltmnuCode, tenant.region].filter(
+                      Boolean,
+                    );
                     const subtitleText = subtitleParts.join(" · ");
                     const fullSubdomain = `${tenant.slug}.${baseDomain}`;
                     return (
                       <TableRow key={tenant.id}>
-                        <TableCell className="max-w-[240px]">
-                          <div className="space-y-0.5">
+                        <TableCell className="max-w-[260px]">
+                          <div className="space-y-1">
                             <div className="flex items-center gap-1.5">
                               <span
                                 className="truncate font-semibold text-slate-900"
@@ -407,12 +429,13 @@ export function MosqueDirectoryView({
                             </div>
                             {subtitleText && (
                               <p
-                                className="truncate text-xs text-slate-500"
+                                className="truncate font-mono text-xs text-slate-500"
                                 title={subtitleText}
                               >
                                 {subtitleText}
                               </p>
                             )}
+                            <LtmnuTierBadge tier={ltmnuTier} />
                           </div>
                         </TableCell>
                         <TableCell className="max-w-[210px]">
@@ -487,6 +510,30 @@ export function MosqueDirectoryView({
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            {qrEligible ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                color="primary"
+                                size="sm"
+                                leftIcon={<QrCode className="h-3.5 w-3.5" />}
+                                onClick={() =>
+                                  setQrTarget({
+                                    name: tenant.mosqueName || tenant.name,
+                                    mosqueType: tenant.mosqueType,
+                                    ltmnuCode,
+                                    districtName: tenant.districtName,
+                                    subDistrictName: tenant.subDistrictName,
+                                    verifiedAt: tenant.verifiedAt,
+                                    ltmnuTier,
+                                    publicProfileUrl: tenant.publicProfileUrl,
+                                  })
+                                }
+                                className="min-h-10 px-2.5"
+                              >
+                                Kartu QR LTMNU
+                              </Button>
+                            ) : null}
                             <Button
                               type="button"
                               variant="outline"
@@ -575,6 +622,12 @@ export function MosqueDirectoryView({
           </div>
         </div>
       </Modal>
+
+      <MosqueOfficialQrModal
+        open={Boolean(qrTarget)}
+        onClose={() => setQrTarget(null)}
+        mosque={qrTarget}
+      />
     </>
   );
 }

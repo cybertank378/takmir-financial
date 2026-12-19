@@ -513,7 +513,9 @@ export default function AppTopbar({
                       variant="ghost"
                       color="secondary"
                       fullWidth
-                      leftIcon={<MasjidIcon className="h-4 w-4" />}
+                      leftIcon={
+                        <MasjidIcon className="h-4 w-4" aria-hidden="true" />
+                      }
                       onClick={() => handleNavigate(ROUTES.PROFILE)}
                       className="min-h-10 justify-start px-3 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
                     >
