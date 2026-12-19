@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   MapPin,
+  QrCode,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -11,8 +12,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { formatJakartaDateTime } from "@/libs/DateUtils";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import {
+  isMosqueQrEligible,
+  parseLtmnuRegistrationTier,
+} from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
+import { LtmnuTierBadge } from "@/sections/mosques/atoms/LtmnuTierBadge";
 import { CustomDomainCard } from "@/sections/mosques/molecules/CustomDomainCard";
+import { MosqueOfficialQrModal } from "@/sections/mosques/molecules/MosqueOfficialQrModal";
 import { ROUTES } from "@/shared/constants/routes";
 import Badge from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
@@ -61,6 +68,7 @@ export function MosqueDetailView({ mosqueId }: MosqueDetailViewProps) {
   const [mosque, setMosque] = useState<MosqueResponseDTO | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [suspendModalOpen, setSuspendModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   const loadDetail = useCallback(async () => {
     setIsInitializing(true);
@@ -194,6 +202,17 @@ export function MosqueDetailView({ mosqueId }: MosqueDetailViewProps) {
 
   const pill = getStatusPillProps(mosque.status);
   const isActive = mosque.status.toUpperCase() === "ACTIVE";
+  const ltmnuCode = mosque.ltmnuCode ?? mosque.mosqueCode ?? "";
+  const qrEligible =
+    mosque.qrEligible ??
+    isMosqueQrEligible(mosque.verificationStatus, ltmnuCode);
+  const ltmnuTier =
+    mosque.ltmnuTier ??
+    parseLtmnuRegistrationTier(
+      ltmnuCode,
+      mosque.verificationStatus,
+      mosque.publicationStatus,
+    );
 
   return (
     <div className="space-y-6">
@@ -211,6 +230,19 @@ export function MosqueDetailView({ mosqueId }: MosqueDetailViewProps) {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {qrEligible ? (
+            <Button
+              type="button"
+              variant="outline"
+              color="primary"
+              size="sm"
+              leftIcon={<QrCode className="h-4 w-4" />}
+              onClick={() => setQrModalOpen(true)}
+              className="min-h-11"
+            >
+              Kartu QR LTMNU
+            </Button>
+          ) : null}
           {isActive ? (
             <Button
               type="button"
@@ -241,11 +273,12 @@ export function MosqueDetailView({ mosqueId }: MosqueDetailViewProps) {
       {/* Main Identity & Config Card */}
       <Card
         title={mosque.name}
-        subtitle={[mosque.mosqueCode, mosque.region]
+        subtitle={[ltmnuCode || mosque.mosqueCode, mosque.region]
           .filter(Boolean)
           .join(" · ")}
         headerAction={
           <div className="flex flex-wrap items-center gap-2">
+            <LtmnuTierBadge tier={ltmnuTier} />
             <Badge
               color={mosque.mosqueType === "MUSHOLLA" ? "info" : "primary"}
               variant="soft"
@@ -359,6 +392,25 @@ export function MosqueDetailView({ mosqueId }: MosqueDetailViewProps) {
           </p>
         </div>
       </Modal>
+
+      <MosqueOfficialQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        mosque={
+          qrEligible
+            ? {
+                name: mosque.mosqueName || mosque.name,
+                mosqueType: mosque.mosqueType,
+                ltmnuCode,
+                districtName: mosque.districtName,
+                subDistrictName: mosque.subDistrictName,
+                verifiedAt: mosque.verifiedAt,
+                ltmnuTier,
+                publicProfileUrl: mosque.publicProfileUrl,
+              }
+            : null
+        }
+      />
     </div>
   );
 }

@@ -1,4 +1,10 @@
 import type { FundRestrictionType } from "@/modules/funds/domain/entities/FundEntity";
+import {
+  buildTakmirDigitalPublicProfileUrl,
+  isMosqueQrEligible,
+  type LtmnuRegistrationTier,
+  parseLtmnuRegistrationTier,
+} from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import type {
   HijriDateDTO,
   PrayerScheduleSource,
@@ -371,6 +377,20 @@ export const PublicPortalMapper = {
     sub_district_name?: string | null;
     typology?: string | null;
     capacity?: number | null;
+    verificationStatus?: string | null;
+    verification_status?: string | null;
+    publicationStatus?: string | null;
+    publication_status?: string | null;
+    verifiedAt?: string | null;
+    verified_at?: string | null;
+    publishedAt?: string | null;
+    published_at?: string | null;
+    ltmnuTier?: LtmnuRegistrationTier;
+    ltmnu_tier?: LtmnuRegistrationTier;
+    qrEligible?: boolean;
+    qr_eligible?: boolean;
+    publicProfileUrl?: string | null;
+    public_profile_url?: string | null;
   }): PublicMosqueDirectoryDTO {
     const rawType = (row.mosque_type ?? row.mosqueType)?.trim().toUpperCase();
     const mosqueType =
@@ -379,22 +399,51 @@ export const PublicPortalMapper = {
         : rawType === "MASJID"
           ? "MASJID"
           : (rawType ?? null);
+    const ltmnuCode =
+      row.ltmnu_code ??
+      row.ltmnuCode ??
+      row.mosque_code ??
+      row.mosqueCode ??
+      null;
+    const verificationStatus =
+      row.verification_status ?? row.verificationStatus ?? null;
+    const publicationStatus =
+      row.publication_status ?? row.publicationStatus ?? null;
+    const ltmnuTier =
+      row.ltmnu_tier ??
+      row.ltmnuTier ??
+      parseLtmnuRegistrationTier(
+        ltmnuCode,
+        verificationStatus,
+        publicationStatus,
+      );
+    const qrEligible =
+      typeof (row.qr_eligible ?? row.qrEligible) === "boolean"
+        ? Boolean(row.qr_eligible ?? row.qrEligible)
+        : isMosqueQrEligible(verificationStatus, ltmnuCode);
+    const publicProfileUrl = buildTakmirDigitalPublicProfileUrl(
+      ltmnuCode,
+      row.public_profile_url ?? row.publicProfileUrl,
+    );
+
     return PublicFieldSanitizer.sanitize({
       slug: row.slug ?? "",
       name: row.mosque_name ?? row.mosqueName ?? row.name ?? "Masjid",
       address: row.full_address ?? row.fullAddress ?? row.address ?? null,
       regionCode: row.regionCode ?? row.region_code ?? row.region ?? null,
-      ltmnuCode:
-        row.ltmnu_code ??
-        row.ltmnuCode ??
-        row.mosque_code ??
-        row.mosqueCode ??
-        null,
+      ltmnuCode,
       mosqueType,
       districtName: row.district_name ?? row.districtName ?? null,
       subDistrictName: row.sub_district_name ?? row.subDistrictName ?? null,
       typology: row.typology ?? null,
       capacity: typeof row.capacity === "number" ? row.capacity : null,
+      verificationStatus,
+      publicationStatus,
+      verifiedAt: row.verified_at ?? row.verifiedAt ?? null,
+      publishedAt: row.published_at ?? row.publishedAt ?? null,
+      ltmnuTier,
+      qrEligible,
+      publicProfileUrl,
     });
   },
 };

@@ -1,8 +1,18 @@
 "use client";
 
-import { MapPin, Monitor, Users } from "lucide-react";
+import { MapPin, Monitor, QrCode, Users } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import {
+  isMosqueQrEligible,
+  parseLtmnuRegistrationTier,
+} from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import type { PublicMosqueDirectoryDTO } from "@/modules/public-portal/domain/dto/PublicPortalDTO";
+import { LtmnuTierBadge } from "@/sections/mosques/atoms/LtmnuTierBadge";
+import {
+  MosqueOfficialQrModal,
+  type MosqueOfficialQrTarget,
+} from "@/sections/mosques/molecules/MosqueOfficialQrModal";
 import { Badge } from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
@@ -60,6 +70,8 @@ export function PublicDirectoryList({
   onPageChange,
   onSelectSlug,
 }: PublicDirectoryListProps) {
+  const [qrTarget, setQrTarget] = useState<MosqueOfficialQrTarget | null>(null);
+
   return (
     <section className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -130,6 +142,17 @@ export function PublicDirectoryList({
               const regionText = [mosque.subDistrictName, mosque.districtName]
                 .filter(Boolean)
                 .join(", ");
+              const ltmnuCode = mosque.ltmnuCode ?? "";
+              const qrEligible =
+                mosque.qrEligible ??
+                isMosqueQrEligible(mosque.verificationStatus, ltmnuCode);
+              const ltmnuTier =
+                mosque.ltmnuTier ??
+                parseLtmnuRegistrationTier(
+                  ltmnuCode,
+                  mosque.verificationStatus,
+                  mosque.publicationStatus,
+                );
 
               return (
                 <Card
@@ -170,8 +193,9 @@ export function PublicDirectoryList({
                       </p>
                     ) : null}
 
-                    {mosque.typology || mosque.capacity ? (
+                    {mosque.typology || mosque.capacity || ltmnuCode ? (
                       <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-slate-600">
+                        <LtmnuTierBadge tier={ltmnuTier} />
                         {mosque.typology ? (
                           <Badge variant="outline" color="secondary">
                             {mosque.typology}
@@ -188,7 +212,7 @@ export function PublicDirectoryList({
                     ) : null}
                   </div>
 
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <Button
                       type="button"
                       size="sm"
@@ -199,6 +223,30 @@ export function PublicDirectoryList({
                     >
                       Lihat Kas Publik
                     </Button>
+                    {qrEligible ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        color="primary"
+                        leftIcon={<QrCode className="h-3.5 w-3.5" />}
+                        onClick={() =>
+                          setQrTarget({
+                            name: mosque.name,
+                            mosqueType: mosque.mosqueType,
+                            ltmnuCode,
+                            districtName: mosque.districtName,
+                            subDistrictName: mosque.subDistrictName,
+                            verifiedAt: mosque.verifiedAt,
+                            ltmnuTier,
+                            publicProfileUrl: mosque.publicProfileUrl,
+                          })
+                        }
+                        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      >
+                        QR Profil Resmi
+                      </Button>
+                    ) : null}
                     <Link
                       href={`/public/${mosque.slug}/tv`}
                       className="w-full sm:w-auto"
@@ -231,6 +279,12 @@ export function PublicDirectoryList({
           ) : null}
         </>
       )}
+
+      <MosqueOfficialQrModal
+        open={Boolean(qrTarget)}
+        onClose={() => setQrTarget(null)}
+        mosque={qrTarget}
+      />
     </section>
   );
 }

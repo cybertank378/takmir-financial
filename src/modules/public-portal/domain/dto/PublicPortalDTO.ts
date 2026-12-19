@@ -106,6 +106,13 @@ export interface PublicMosqueDirectoryDTO {
   readonly subDistrictName?: string | null;
   readonly typology?: string | null;
   readonly capacity?: number | null;
+  readonly verificationStatus?: string | null;
+  readonly publicationStatus?: string | null;
+  readonly verifiedAt?: string | null;
+  readonly publishedAt?: string | null;
+  readonly ltmnuTier?: "T1" | "T2" | "T3";
+  readonly qrEligible?: boolean;
+  readonly publicProfileUrl?: string | null;
 }
 
 export interface PaginatePublicDirectoryQueryDTO extends PaginationQueryDTO {

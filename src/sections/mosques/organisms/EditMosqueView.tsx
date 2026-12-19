@@ -15,7 +15,16 @@ import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import { EmptyState } from "@/shared-ui/components/EmptyState";
 import Skeleton from "@/shared-ui/components/Skeleton";
+import Tabs, { type TabItem } from "@/shared-ui/components/Tabs";
 import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
+
+type ProfileWorkspaceTab = "governance" | "identity" | "domain_plan";
+
+const PROFILE_TABS: readonly TabItem<ProfileWorkspaceTab>[] = [
+  { value: "governance", label: "Tata Kelola & Keuangan" },
+  { value: "identity", label: "Data Induk & QR LTMNU" },
+  { value: "domain_plan", label: "Domain & Paket SaaS" },
+];
 
 export interface EditMosqueViewProps {
   readonly canEditGovernance?: boolean;
@@ -37,6 +46,7 @@ export function EditMosqueView({
   const [profile, setProfile] = useState<MosqueResponseDTO | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isSyncingMaster, setIsSyncingMaster] = useState(false);
+  const [activeTab, setActiveTab] = useState<ProfileWorkspaceTab>("governance");
 
   const loadProfile = useCallback(async () => {
     setIsInitializing(true);
@@ -184,39 +194,65 @@ export function EditMosqueView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <TakmirDigitalIdentityCard
         mosque={profile}
+        mode="header"
         isSyncing={isSyncingMaster}
         canSync={canEditGovernance}
         onRefreshMaster={handleRefreshMaster}
       />
 
-      <Card>
-        <MosqueFormView
-          initialData={profile}
-          isLoading={isLoading}
-          canEditGovernance={canEditGovernance}
-          onSubmit={handleSubmit}
+      <Tabs
+        items={PROFILE_TABS}
+        value={activeTab}
+        onChange={setActiveTab}
+        variant="soft"
+        maxVisibleTabs={3}
+      />
+
+      {activeTab === "governance" ? (
+        <Card>
+          <MosqueFormView
+            initialData={profile}
+            isLoading={isLoading}
+            canEditGovernance={canEditGovernance}
+            onSubmit={handleSubmit}
+          />
+        </Card>
+      ) : null}
+
+      {activeTab === "identity" ? (
+        <TakmirDigitalIdentityCard
+          mosque={profile}
+          mode="details"
+          isSyncing={isSyncingMaster}
+          canSync={canEditGovernance}
+          onRefreshMaster={handleRefreshMaster}
         />
-      </Card>
+      ) : null}
 
-      <SubscriptionUpgradeCard
-        currentPlan={profile.planCode}
-        subscriptionStatus={profile.subscriptionStatus}
-        canRequestUpgrade={canEditGovernance}
-        isSubmitting={isLoading}
-        onRequestUpgrade={handleRequestUpgrade}
-      />
+      {activeTab === "domain_plan" ? (
+        <div className="space-y-4">
+          <SubscriptionUpgradeCard
+            currentPlan={profile.planCode}
+            subscriptionStatus={profile.subscriptionStatus}
+            canRequestUpgrade={canEditGovernance}
+            isSubmitting={isLoading}
+            onRequestUpgrade={handleRequestUpgrade}
+          />
 
-      <CustomDomainCard
-        mosque={profile}
-        isLoading={isLoading}
-        canManage={canEditGovernance}
-        onSaveDomain={handleSaveCustomDomain}
-        onVerifyDomain={handleVerifyCustomDomain}
-        onRemoveDomain={handleRemoveCustomDomain}
-      />
+          <CustomDomainCard
+            mosque={profile}
+            compact
+            isLoading={isLoading}
+            canManage={canEditGovernance}
+            onSaveDomain={handleSaveCustomDomain}
+            onVerifyDomain={handleVerifyCustomDomain}
+            onRemoveDomain={handleRemoveCustomDomain}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

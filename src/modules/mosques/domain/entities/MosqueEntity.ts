@@ -1,4 +1,5 @@
 import { BaseEntity, type BaseEntityProps } from "@/core/base/BaseEntity";
+import type { LtmnuRegistrationTier } from "@/modules/mosques/domain/utils/ltmnuQrUtils";
 import type { MosqueSlug } from "@/modules/mosques/domain/value-objects/MosqueSlug";
 
 export type MosqueStatus =
@@ -45,6 +46,11 @@ export interface MosqueEntityProps extends BaseEntityProps {
   keNuanIdentity?: string | null;
   verificationStatus?: string | null;
   publicationStatus?: string | null;
+  verifiedAt?: string | null;
+  publishedAt?: string | null;
+  ltmnuTier?: LtmnuRegistrationTier;
+  qrEligible?: boolean;
+  publicProfileUrl?: string | null;
   completionPercentage?: number;
   phone?: string | null;
   email?: string | null;
@@ -236,6 +242,26 @@ export class MosqueEntity extends BaseEntity<MosqueEntityProps> {
 
   public get syncedAt(): string | null {
     return this.props.syncedAt ?? null;
+  }
+
+  public get verifiedAt(): string | null {
+    return this.props.verifiedAt ?? null;
+  }
+
+  public get publishedAt(): string | null {
+    return this.props.publishedAt ?? null;
+  }
+
+  public get ltmnuTier(): LtmnuRegistrationTier {
+    return this.props.ltmnuTier ?? "T1";
+  }
+
+  public get qrEligible(): boolean {
+    return Boolean(this.props.qrEligible);
+  }
+
+  public get publicProfileUrl(): string | null {
+    return this.props.publicProfileUrl ?? null;
   }
 
   public get monthlyTransactions(): number {

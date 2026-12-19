@@ -3,11 +3,9 @@
 import { type FormEvent, useEffect, useState } from "react";
 import type { UpdateMosqueProfileRequestDTO } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
-import { MosqueStatusBadge } from "@/sections/mosques/atoms/MosqueStatusBadge";
 import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
 import { Button } from "@/shared-ui/components/Button";
 import CurrencyField from "@/shared-ui/components/CurrencyField";
-import { FormActions } from "@/shared-ui/components/Form/FormActions";
 import FormControl from "@/shared-ui/components/Form/FormControl";
 import FormGrid from "@/shared-ui/components/Form/FormGrid";
 import FormLayout from "@/shared-ui/components/Form/FormLayout";
@@ -30,9 +28,6 @@ const TIMEZONE_OPTIONS: readonly SelectOption[] = [
   { value: "Asia/Makassar", label: "WITA — Asia/Makassar" },
   { value: "Asia/Jayapura", label: "WIT — Asia/Jayapura" },
 ];
-
-const BASE_DOMAIN =
-  process.env.NEXT_PUBLIC_BASE_DOMAIN || "ltmnukotatangerang.com";
 
 export function MosqueFormView({
   initialData,
@@ -79,18 +74,6 @@ export function MosqueFormView({
         subtitle="Atur batas nominal persetujuan Ketua DKM, zona waktu jadwal sholat, serta visibilitas Portal Publik & Layar TV 16:9."
         className="p-0 shadow-none"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-slate-50 px-4 py-3">
-          <div>
-            <p className="text-xs font-medium text-[var(--color-text-muted)]">
-              Subdomain Portal Transparansi Resmi
-            </p>
-            <p className="font-mono text-sm font-semibold text-[#065F46]">
-              {initialData.slug}.{BASE_DOMAIN}
-            </p>
-          </div>
-          <MosqueStatusBadge status={initialData.status} />
-        </div>
-
         <FormGrid cols={2}>
           <FormControl>
             <CurrencyField
@@ -115,32 +98,28 @@ export function MosqueFormView({
           </FormControl>
         </FormGrid>
 
-        <FormControl>
-          <div className="rounded-xl border border-[var(--color-border)] bg-white p-4">
-            <Switch
-              label="Aktifkan Portal Transparansi Publik & Layar TV Masjid 16:9"
-              checked={publicTransparencyEnabled}
-              onChange={setPublicTransparencyEnabled}
-              disabled={isLoading || !canEditGovernance}
-              variant="success"
-            />
-          </div>
-        </FormControl>
+        <div className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <Switch
+            label="Aktifkan Portal Transparansi Publik & Layar TV Masjid 16:9"
+            checked={publicTransparencyEnabled}
+            onChange={setPublicTransparencyEnabled}
+            disabled={isLoading || !canEditGovernance}
+            variant="success"
+          />
 
-        {canEditGovernance ? (
-          <FormActions align="right">
+          {canEditGovernance ? (
             <Button
               type="submit"
               variant="primary"
-              size="lg"
+              size="md"
               loading={isLoading}
               disabled={!isOnline || isLoading}
-              className="min-h-11"
+              className="min-h-11 shrink-0 sm:min-h-10"
             >
-              Simpan Pengaturan Keuangan
+              Simpan Pengaturan
             </Button>
-          </FormActions>
-        ) : null}
+          ) : null}
+        </div>
       </FormLayout>
     </form>
   );
