@@ -159,7 +159,11 @@ describe("Blackbox Fase 6 — Split-Screen Auth Login, Enrichment, Dual-Cookie &
         onboardingRequired: true,
         tenantSlug: "",
       }),
-    ).toEqual({ target: "/register?mode=activate", isExternal: false });
+    ).toEqual({
+      target:
+        "https://takmirdigital.ltmnukotatangerang.com/register?mode=activate",
+      isExternal: true,
+    });
 
     expect(
       resolvePostLoginTarget(
@@ -204,23 +208,39 @@ describe("Blackbox Fase 6 — Split-Screen Auth Login, Enrichment, Dual-Cookie &
       },
     });
 
-    const { unmount } = render(
-      createElement(LoginView, { initialTenantIdentity: null }),
-    );
-    fireEvent.change(screen.getByLabelText(/Username atau Email/i), {
-      target: { value: "baru@masjid.id" },
+    const originalLocation = window.location;
+    const assignMock = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, assign: assignMock },
     });
-    fireEvent.change(screen.getByPlaceholderText("Masukkan kata sandi"), {
-      target: { value: "secret123" },
-    });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Masuk ke Dashboard/i }),
-    );
 
-    await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith("/register?mode=activate");
-    });
-    unmount();
+    try {
+      const { unmount } = render(
+        createElement(LoginView, { initialTenantIdentity: null }),
+      );
+      fireEvent.change(screen.getByLabelText(/Username atau Email/i), {
+        target: { value: "baru@masjid.id" },
+      });
+      fireEvent.change(screen.getByPlaceholderText("Masukkan kata sandi"), {
+        target: { value: "secret123" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: /Masuk ke Dashboard/i }),
+      );
+
+      await waitFor(() => {
+        expect(assignMock).toHaveBeenCalledWith(
+          "https://takmirdigital.ltmnukotatangerang.com/register?mode=activate",
+        );
+      });
+      unmount();
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
   });
 
   it("4. menggabungkan dual-cookie (takmir_session + takmir_ctx) dan memperkaya login dari /api/v1/tenants/session", async () => {

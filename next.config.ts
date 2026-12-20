@@ -47,12 +47,19 @@ const isDev = process.env.NODE_ENV !== "production";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   `connect-src 'self' https:${isDev ? " http: ws: wss:" : " wss:"}`,
   `img-src ${imgSrcDirective}`,
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
   "frame-ancestors 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
 const nextConfig: NextConfig = {
@@ -84,7 +91,12 @@ const nextConfig: NextConfig = {
       ...(customR2Pattern ? [customR2Pattern] : []),
     ],
   },
-  allowedDevOrigins: ["mosque.aksaventra.ai.id", ...extraDevOrigins],
+  allowedDevOrigins: [
+    "mosque.aksaventra.ai.id",
+    "*.ltmnukotatangerang.com",
+    "localhost",
+    ...extraDevOrigins,
+  ],
   turbopack: {
     root: path.resolve(__dirname),
     rules: {
@@ -103,6 +115,30 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    const noStoreHeaders = [
+      {
+        key: "Cache-Control",
+        value:
+          "private, no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+      },
+      {
+        key: "CDN-Cache-Control",
+        value: "no-store",
+      },
+      {
+        key: "Cloudflare-CDN-Cache-Control",
+        value: "no-store",
+      },
+      {
+        key: "Pragma",
+        value: "no-cache",
+      },
+      {
+        key: "Expires",
+        value: "0",
+      },
+    ];
+
     return [
       {
         source: "/(.*)",
@@ -111,10 +147,14 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: contentSecurityPolicy,
           },
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=31536000; includeSubDomains; preload",
-          },
+          ...(isDev
+            ? []
+            : [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=31536000; includeSubDomains; preload",
+                },
+              ]),
           {
             key: "X-Content-Type-Options",
             value: "nosniff",
@@ -122,6 +162,22 @@ const nextConfig: NextConfig = {
           {
             key: "X-Frame-Options",
             value: "DENY",
+          },
+          {
+            key: "X-DNS-Prefetch-Control",
+            value: "off",
+          },
+          {
+            key: "X-Permitted-Cross-Domain-Policies",
+            value: "none",
+          },
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin-allow-popups",
+          },
+          {
+            key: "Cross-Origin-Resource-Policy",
+            value: "same-site",
           },
           {
             key: "Referrer-Policy",
@@ -134,44 +190,21 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/api/(.*)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value:
-              "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
-          },
-          {
-            key: "CDN-Cache-Control",
-            value: "no-store",
-          },
-          {
-            key: "Pragma",
-            value: "no-cache",
-          },
-          {
-            key: "Expires",
-            value: "0",
-          },
-        ],
+        source: "/api/:path*",
+        headers: noStoreHeaders,
       },
       {
-        source: "/dashboard/(.*)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store, no-cache, must-revalidate, max-age=0",
-          },
-          {
-            key: "CDN-Cache-Control",
-            value: "no-store",
-          },
-        ],
+        source: "/dashboard",
+        headers: noStoreHeaders,
       },
-      ...(process.env.NODE_ENV !== "production"
+      {
+        source: "/dashboard/:path*",
+        headers: noStoreHeaders,
+      },
+      ...(isDev
         ? [
             {
-              source: "/_next/static/(.*)",
+              source: "/_next/static/:path*",
               headers: [
                 {
                   key: "CDN-Cache-Control",

@@ -5,29 +5,23 @@ import { env } from "@/core/env";
 import { AppError } from "@/core/errors/AppError";
 import { parseRequestBody } from "@/core/response/validationHelper";
 import { HttpResultHandler } from "@/core/utils/HttpResultHandler";
-import { TENANT_SLUG_HEADER } from "@/libs/constants/app";
+import { TENANT_DOMAIN_HEADER, TENANT_SLUG_HEADER } from "@/libs/constants/app";
 import { getRequestContext } from "@/libs/requestContext";
 import type { ChangePasswordUseCase } from "@/modules/auth/application/usecases/ChangePasswordUseCase";
 import type { DemoLoginUseCase } from "@/modules/auth/application/usecases/DemoLoginUseCase";
-import type { ForgotPasswordUseCase } from "@/modules/auth/application/usecases/ForgotPasswordUseCase";
 import type { GetCurrentSessionUseCase } from "@/modules/auth/application/usecases/GetCurrentSessionUseCase";
 import type { GetDemoPersonasUseCase } from "@/modules/auth/application/usecases/GetDemoPersonasUseCase";
 import type { GetTenantContextUseCase } from "@/modules/auth/application/usecases/GetTenantContextUseCase";
 import type { LoginUseCase } from "@/modules/auth/application/usecases/LoginUseCase";
 import type { LogoutUseCase } from "@/modules/auth/application/usecases/LogoutUseCase";
 import type { RefreshTokenUseCase } from "@/modules/auth/application/usecases/RefreshTokenUseCase";
-import type { RegisterTenantUseCase } from "@/modules/auth/application/usecases/RegisterTenantUseCase";
-import type { ResetPasswordUseCase } from "@/modules/auth/application/usecases/ResetPasswordUseCase";
 import type { VerifyEmailUseCase } from "@/modules/auth/application/usecases/VerifyEmailUseCase";
 import type { AuthSession } from "@/modules/auth/domain/entities/AuthSession";
 import { AuthMapper } from "@/modules/auth/domain/mappers/AuthMapper";
 import {
   changePasswordSchema,
   demoLoginSchema,
-  forgotPasswordSchema,
   loginSchema,
-  registerTenantSchema,
-  resetPasswordSchema,
   verifyEmailSchema,
 } from "@/modules/auth/infrastructure/validators/auth.validator";
 import {
@@ -40,12 +34,9 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 export interface AuthUseCases {
   loginUseCase: LoginUseCase;
-  registerTenantUseCase: RegisterTenantUseCase;
   refreshTokenUseCase: RefreshTokenUseCase;
   logoutUseCase: LogoutUseCase;
   verifyEmailUseCase: VerifyEmailUseCase;
-  forgotPasswordUseCase: ForgotPasswordUseCase;
-  resetPasswordUseCase: ResetPasswordUseCase;
   changePasswordUseCase?: ChangePasswordUseCase;
   getCurrentSessionUseCase?: GetCurrentSessionUseCase;
   getTenantContextUseCase?: GetTenantContextUseCase;
@@ -88,6 +79,8 @@ function attachSessionCookies(
   response: NextResponse,
   session: AuthSession,
 ): NextResponse {
+  // Host-only cookies (no `domain` attribute) so sessions work on both
+  // base subdomains and external custom domains without cross-domain leakage.
   const cookieOptions = {
     httpOnly: true,
     sameSite: "lax" as const,
@@ -165,28 +158,6 @@ export class AuthController extends BaseController {
     const response = HttpResultHandler.fromResult(
       Result.ok(AuthMapper.toPublicResponse(session)),
       { message: "Login berhasil", status: 200 },
-    );
-
-    return attachSessionCookies(response, session);
-  }
-
-  public async register(req: Request): Promise<Response> {
-    const parsed = await parseRequestBody(req, registerTenantSchema);
-    if (parsed.isFailure) {
-      return HttpResultHandler.fromError(parsed.getError());
-    }
-
-    const result = await this.useCases.registerTenantUseCase.execute(
-      parsed.getValue(),
-    );
-    if (result.isFailure) {
-      return HttpResultHandler.fromError(result.getError());
-    }
-
-    const session = result.getValue();
-    const response = HttpResultHandler.fromResult(
-      Result.ok(AuthMapper.toPublicResponse(session)),
-      { message: "Registrasi masjid berhasil", status: 201 },
     );
 
     return attachSessionCookies(response, session);
@@ -311,34 +282,6 @@ export class AuthController extends BaseController {
     });
   }
 
-  public async forgotPassword(req: Request): Promise<Response> {
-    const parsed = await parseRequestBody(req, forgotPasswordSchema);
-    if (parsed.isFailure) {
-      return HttpResultHandler.fromError(parsed.getError());
-    }
-
-    const result = await this.useCases.forgotPasswordUseCase.execute(
-      parsed.getValue(),
-    );
-    return HttpResultHandler.fromResult(result, {
-      message: "Permintaan reset password berhasil dikirim",
-    });
-  }
-
-  public async resetPassword(req: Request): Promise<Response> {
-    const parsed = await parseRequestBody(req, resetPasswordSchema);
-    if (parsed.isFailure) {
-      return HttpResultHandler.fromError(parsed.getError());
-    }
-
-    const result = await this.useCases.resetPasswordUseCase.execute(
-      parsed.getValue(),
-    );
-    return HttpResultHandler.fromResult(result, {
-      message: "Password berhasil diperbarui",
-    });
-  }
-
   public async changePassword(req: Request): Promise<Response> {
     const authResult = await requireAuthContext();
     if (authResult.isFailure) {
@@ -384,7 +327,15 @@ export class AuthController extends BaseController {
     const ctxSlug = getRequestContext()?.tenantSlug ?? "";
     const slug = querySlug || headerSlug || ctxSlug;
 
-    const result = await this.useCases.getTenantContextUseCase.execute(slug);
+    const queryDomain = url.searchParams.get("domain")?.trim() ?? "";
+    const headerDomain = req.headers.get(TENANT_DOMAIN_HEADER)?.trim() ?? "";
+    const ctxDomain = getRequestContext()?.tenantDomain ?? "";
+    const domain = queryDomain || headerDomain || ctxDomain;
+
+    const result = await this.useCases.getTenantContextUseCase.execute({
+      ...(slug ? { slug } : {}),
+      ...(domain ? { domain } : {}),
+    });
     return HttpResultHandler.fromResult(result, {
       message: "Konteks identitas masjid berhasil diambil",
     });

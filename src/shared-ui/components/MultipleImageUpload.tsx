@@ -6,7 +6,6 @@ import Image from "next/image";
 import {
   type ChangeEvent,
   type DragEvent,
-  type KeyboardEvent,
   type ReactNode,
   useEffect,
   useId,
@@ -168,18 +167,10 @@ export function MultipleImageUpload({
     event.target.value = "";
   };
 
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault();
     setIsDragging(false);
     processIncomingFiles(event.dataTransfer.files);
-  };
-
-  const handleDropzoneKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      fileInputRef.current?.click();
-    }
   };
 
   const handleRemoveAt = (indexToRemove: number) => {
@@ -225,46 +216,46 @@ export function MultipleImageUpload({
 
         {/* Dropzone Area */}
         {value.length < maxFiles ? (
-          <div
-            role="button"
-            tabIndex={disabled ? -1 : 0}
-            aria-disabled={disabled}
-            onClick={() => {
-              if (!disabled) fileInputRef.current?.click();
-            }}
-            onKeyDown={handleDropzoneKeyDown}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!disabled) setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            className={clsx(
-              "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-all",
-              disabled
-                ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-60"
-                : isDragging
-                  ? "cursor-pointer border-emerald-600 bg-emerald-50/70"
-                  : hasError
-                    ? "cursor-pointer border-red-300 bg-red-50/30 hover:border-red-400"
-                    : "cursor-pointer border-slate-300 bg-slate-50/60 hover:border-emerald-600/60 hover:bg-emerald-50/35",
-            )}
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-              <ImagePlus className="h-6 w-6" />
-            </div>
-
-            <p className="mt-3 text-sm font-semibold text-slate-800">
-              Seret &amp; lepas gambar ke sini, atau{" "}
-              <span className="text-emerald-700 underline">
-                pilih beberapa file sekaligus
+          <>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                if (!disabled) fileInputRef.current?.click();
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!disabled) setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={clsx(
+                "flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-all",
+                disabled
+                  ? "cursor-not-allowed border-slate-200 bg-slate-100/70 opacity-60"
+                  : isDragging
+                    ? "cursor-pointer border-emerald-600 bg-emerald-50/70"
+                    : hasError
+                      ? "cursor-pointer border-red-300 bg-red-50/30 hover:border-red-400"
+                      : "cursor-pointer border-slate-300 bg-slate-50/60 hover:border-emerald-600/60 hover:bg-emerald-50/35",
+              )}
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                <ImagePlus className="h-6 w-6" />
               </span>
-            </p>
 
-            <p className="mt-1 text-xs text-slate-500">
-              Format {allowedTypesLabel} (maks. {maxSizeMbLabel}/file) • Sisa
-              kuota: {maxFiles - value.length} gambar lagi
-            </p>
+              <span className="mt-3 block text-sm font-semibold text-slate-800">
+                Seret &amp; lepas gambar ke sini, atau{" "}
+                <span className="text-emerald-700 underline">
+                  pilih beberapa file sekaligus
+                </span>
+              </span>
+
+              <span className="mt-1 block text-xs text-slate-500">
+                Format {allowedTypesLabel} (maks. {maxSizeMbLabel}/file) • Sisa
+                kuota: {maxFiles - value.length} gambar lagi
+              </span>
+            </button>
 
             <input
               ref={fileInputRef}
@@ -276,7 +267,7 @@ export function MultipleImageUpload({
               onChange={handleInputChange}
               className="hidden"
             />
-          </div>
+          </>
         ) : null}
 
         {/* Grid Preview Gambar Terpilih */}

@@ -1,10 +1,7 @@
 export const PUBLIC_ROUTES = {
   HOME: "/",
   LOGIN: "/login",
-  REGISTER: "/register",
   VERIFY_EMAIL: "/verify-email",
-  FORGOT_PASSWORD: "/forgot-password",
-  RESET_PASSWORD: "/reset-password",
   CHANGE_PASSWORD: "/change-password",
   PORTAL: "/portal",
   PORTAL_ABOUT: "/portal/tentang",
@@ -46,10 +43,7 @@ export const PUBLIC_PAGE_PATHS = [
   PUBLIC_ROUTES.PORTAL_FEATURES,
   PUBLIC_ROUTES.PORTAL_DIRECTORY,
   PUBLIC_ROUTES.LOGIN,
-  PUBLIC_ROUTES.REGISTER,
   PUBLIC_ROUTES.VERIFY_EMAIL,
-  PUBLIC_ROUTES.FORGOT_PASSWORD,
-  PUBLIC_ROUTES.RESET_PASSWORD,
 ] as const;
 
 export const EXTERNAL_URLS = {

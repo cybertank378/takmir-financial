@@ -3,7 +3,7 @@ import { BaseController } from "@/core/base/BaseController";
 import { env } from "@/core/env";
 import { HttpResultHandler } from "@/core/utils/HttpResultHandler";
 import { parseQueryParams } from "@/core/utils/QueryParams";
-import { TENANT_SLUG_HEADER } from "@/libs/constants/app";
+import { TENANT_DOMAIN_HEADER, TENANT_SLUG_HEADER } from "@/libs/constants/app";
 import { getRequestContext } from "@/libs/requestContext";
 import type { ExportPublicCashCsvUseCase } from "@/modules/public-portal/application/usecases/ExportPublicCashCsvUseCase";
 import type { GetPublicDashboardUseCase } from "@/modules/public-portal/application/usecases/GetPublicDashboardUseCase";
@@ -15,6 +15,7 @@ export interface PublicPortalUseCases {
   paginatePublicDirectoryUseCase: PaginatePublicDirectoryUseCase;
   exportPublicCashCsvUseCase: ExportPublicCashCsvUseCase;
   getPublicPrayerTimesUseCase?: GetPublicPrayerTimesUseCase;
+  resolveTenantSlugByDomain?: (domain: string) => Promise<string | null>;
 }
 
 function resolvePublicSlug(req: Request): string {
@@ -24,7 +25,17 @@ function resolvePublicSlug(req: Request): string {
     sp.get("slug")?.trim() ||
     req.headers.get(TENANT_SLUG_HEADER)?.trim() ||
     ctx?.tenantSlug ||
-    env.NEXT_PUBLIC_DEV_TENANT_SLUG ||
+    ""
+  );
+}
+
+function resolvePublicDomain(req: Request): string {
+  const sp = new URL(req.url).searchParams;
+  const ctx = getRequestContext();
+  return (
+    sp.get("domain")?.trim() ||
+    req.headers.get(TENANT_DOMAIN_HEADER)?.trim() ||
+    ctx?.tenantDomain ||
     ""
   );
 }
@@ -34,8 +45,25 @@ export class PublicPortalController extends BaseController {
     super();
   }
 
+  private async resolveSlugWithDomainFallback(req: Request): Promise<string> {
+    const directSlug = resolvePublicSlug(req);
+    if (directSlug) {
+      return directSlug;
+    }
+
+    const domain = resolvePublicDomain(req);
+    if (domain && this.useCases.resolveTenantSlugByDomain) {
+      const resolved = await this.useCases.resolveTenantSlugByDomain(domain);
+      if (resolved) {
+        return resolved;
+      }
+    }
+
+    return env.NEXT_PUBLIC_DEV_TENANT_SLUG || "";
+  }
+
   public async getDashboard(req: Request): Promise<Response> {
-    const slug = resolvePublicSlug(req);
+    const slug = await this.resolveSlugWithDomainFallback(req);
     const result = await this.useCases.getPublicDashboardUseCase.execute({
       slug,
     });
@@ -71,7 +99,7 @@ export class PublicPortalController extends BaseController {
   }
 
   public async exportCashCsv(req: Request): Promise<Response> {
-    const slug = resolvePublicSlug(req);
+    const slug = await this.resolveSlugWithDomainFallback(req);
     const result = await this.useCases.exportPublicCashCsvUseCase.execute({
       slug,
     });
@@ -93,7 +121,8 @@ export class PublicPortalController extends BaseController {
 
   public async getPrayerTimes(req: Request): Promise<Response> {
     const sp = new URL(req.url).searchParams;
-    const slug = sp.get("slug")?.trim() || undefined;
+    const resolvedSlug = await this.resolveSlugWithDomainFallback(req);
+    const slug = sp.get("slug")?.trim() || resolvedSlug || undefined;
     const date = sp.get("date")?.trim() || undefined;
 
     if (!this.useCases.getPublicPrayerTimesUseCase) {

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   changePasswordSchema,
-  forgotPasswordSchema,
   loginSchema,
-  registerTenantSchema,
-  resetPasswordSchema,
   verifyEmailSchema,
 } from "./auth.validator";
 
@@ -40,35 +37,7 @@ describe("auth.validator (Triple-A)", () => {
     ).toBe(false);
   });
 
-  it("menegakkan slug lowercase alphanumeric + hyphen pada registerTenantSchema", () => {
-    const valid = registerTenantSchema.safeParse({
-      mosqueName: "Masjid Al-Ikhlas",
-      tenantSlug: "masjid-al-ikhlas-01",
-      fullName: "H. Ahmad",
-      email: "ahmad@masjid.id",
-      password: "password123",
-    });
-    expect(valid.success).toBe(true);
-
-    for (const badSlug of [
-      "Masjid-Al-Ikhlas",
-      "-al-ikhlas",
-      "al-ikhlas-",
-      "al_ikhlas",
-      "al--ikhlas",
-    ]) {
-      const invalid = registerTenantSchema.safeParse({
-        mosqueName: "Masjid Al-Ikhlas",
-        tenantSlug: badSlug,
-        fullName: "H. Ahmad",
-        email: "ahmad@masjid.id",
-        password: "password123",
-      });
-      expect(invalid.success).toBe(false);
-    }
-  });
-
-  it("memvalidasi OTP 6 digit pada verifyEmailSchema & resetPasswordSchema serta kesesuaian confirmPassword pada changePasswordSchema", () => {
+  it("memvalidasi OTP 6 digit pada verifyEmailSchema serta kesesuaian confirmPassword pada changePasswordSchema", () => {
     // verifyEmailSchema
     expect(
       verifyEmailSchema.safeParse({ email: "user@masjid.id", otp: "123456" })
@@ -81,29 +50,6 @@ describe("auth.validator (Triple-A)", () => {
     expect(
       verifyEmailSchema.safeParse({ email: "user@masjid.id", otp: "abcdef" })
         .success,
-    ).toBe(false);
-
-    // forgotPasswordSchema
-    expect(
-      forgotPasswordSchema.safeParse({ email: "user@masjid.id" }).success,
-    ).toBe(true);
-
-    // resetPasswordSchema
-    expect(
-      resetPasswordSchema.safeParse({
-        email: "user@masjid.id",
-        otp: "654321",
-        newPassword: "newpassword123",
-        confirmPassword: "newpassword123",
-      }).success,
-    ).toBe(true);
-    expect(
-      resetPasswordSchema.safeParse({
-        email: "user@masjid.id",
-        otp: "654321",
-        newPassword: "newpassword123",
-        confirmPassword: "mismatchpassword",
-      }).success,
     ).toBe(false);
 
     // changePasswordSchema

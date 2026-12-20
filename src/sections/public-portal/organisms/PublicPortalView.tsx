@@ -7,7 +7,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { PublicDashboardDTO } from "@/modules/public-portal/domain/dto/PublicPortalDTO";
+import { usePublicPortalApi } from "@/modules/public-portal/presentation/hooks/usePublicPortalApi";
 import { PortalHeroSlider } from "@/sections/public-portal/molecules/PortalHeroSlider";
+import { PublicSummaryView } from "@/sections/public-portal/molecules/PublicSummaryView";
 import { PortalShell } from "@/sections/public-portal/organisms/PortalShell";
 import { EXTERNAL_URLS, PUBLIC_ROUTES } from "@/shared/constants/routes";
 import { Badge } from "@/shared-ui/components/Badge";
@@ -52,10 +56,51 @@ const GATEWAY_PAGES = [
   },
 ] as const;
 
-export function PublicPortalView(_props: PublicPortalViewProps) {
+export function PublicPortalView({ initialSlug }: PublicPortalViewProps) {
+  const { getDashboard, buildPublicExportUrl, isLoading } =
+    usePublicPortalApi();
+  const [dashboard, setDashboard] = useState<PublicDashboardDTO | null>(null);
+
+  useEffect(() => {
+    if (!initialSlug) {
+      setDashboard(null);
+      return;
+    }
+
+    let cancelled = false;
+    getDashboard(initialSlug)
+      .then((data) => {
+        if (!cancelled) {
+          setDashboard(data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDashboard(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [getDashboard, initialSlug]);
+
   return (
     <PortalShell>
       <div className="space-y-16 lg:space-y-20">
+        {initialSlug && (isLoading || dashboard) ? (
+          <section
+            aria-label="Transparansi Keuangan Masjid"
+            className="rounded-3xl border border-emerald-100/90 bg-white p-6 shadow-xs sm:p-8"
+          >
+            <PublicSummaryView
+              dashboard={dashboard}
+              isLoading={isLoading}
+              exportCsvUrl={buildPublicExportUrl(initialSlug)}
+            />
+          </section>
+        ) : null}
+
         {/* Hero Asimetris + Animated Editorial Slider */}
         <section className="relative overflow-hidden rounded-3xl border border-emerald-100/90 bg-gradient-to-br from-white via-emerald-50/30 to-slate-50/80 p-6 shadow-xs sm:p-8 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">

@@ -27,12 +27,18 @@ import type { RbacRole } from "@/security/rbacConfig";
 import { PROTECTED_ROUTES } from "@/shared/constants/routes";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
+import {
+  FeatureGate,
+  hasFeatureAccess,
+} from "@/shared-ui/components/FeatureGate";
 import Pagination from "@/shared-ui/components/Pagination";
 import Tabs, { type TabItem } from "@/shared-ui/components/Tabs";
 import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
 
 export interface DonationDashboardViewProps {
   readonly role?: RbacRole;
+  readonly planCode?: string | null;
+  readonly subscriptionStatus?: string | null;
 }
 
 type DonationTab = "campaigns" | "history" | "pledges";
@@ -57,7 +63,11 @@ const TAB_ITEMS: readonly TabItem<DonationTab>[] = [
 
 const PAGE_LIMIT = 15;
 
-export function DonationDashboardView({ role }: DonationDashboardViewProps) {
+export function DonationDashboardView({
+  role,
+  planCode,
+  subscriptionStatus,
+}: DonationDashboardViewProps) {
   const {
     paginateCampaigns,
     paginateDonations,
@@ -94,6 +104,11 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const canManage = role === "OWNER" || role === "TREASURER";
+  const canUsePledges = hasFeatureAccess(
+    "recurring_pledges",
+    planCode,
+    subscriptionStatus,
+  );
 
   const loadCampaigns = useCallback(async () => {
     try {
@@ -237,7 +252,7 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
           >
             Muat Ulang
           </Button>
-          {canManage && activeTab === "pledges" ? (
+          {canManage && activeTab === "pledges" && canUsePledges ? (
             <Button
               type="button"
               variant="filled"
@@ -319,19 +334,27 @@ export function DonationDashboardView({ role }: DonationDashboardViewProps) {
             ) : null}
           </>
         ) : (
-          <>
-            <PledgeTableView items={pledges} isLoading={isLoading} />
-            {pledgesTotal > 0 ? (
-              <div className="border-t border-[var(--color-border)] px-4 py-2">
-                <Pagination
-                  currentPage={pledgesPage}
-                  totalItems={pledgesTotal}
-                  itemsPerPage={PAGE_LIMIT}
-                  onPageChangeAction={setPledgesPage}
-                />
+          <div className="p-4">
+            <FeatureGate
+              feature="recurring_pledges"
+              planCode={planCode}
+              subscriptionStatus={subscriptionStatus}
+            >
+              <div className="-m-4">
+                <PledgeTableView items={pledges} isLoading={isLoading} />
+                {pledgesTotal > 0 ? (
+                  <div className="border-t border-[var(--color-border)] px-4 py-2">
+                    <Pagination
+                      currentPage={pledgesPage}
+                      totalItems={pledgesTotal}
+                      itemsPerPage={PAGE_LIMIT}
+                      onPageChangeAction={setPledgesPage}
+                    />
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </>
+            </FeatureGate>
+          </div>
         )}
       </Card>
 

@@ -6,13 +6,10 @@ export const CONSTANTS_API = {
   },
   AUTH: {
     LOGIN: "/api/auth/login",
-    REGISTER_TENANT: "/api/v1/tenants/activate",
     REFRESH: "/api/auth/refresh",
     LOGOUT: "/api/auth/logout",
     ME: "/api/auth/me",
     VERIFY_EMAIL: "/api/auth/verify-email",
-    FORGOT_PASSWORD: "/api/auth/forgot-password",
-    RESET_PASSWORD: "/api/auth/reset-password",
     CHANGE_PASSWORD: "/api/auth/change-password",
     DEMO_PERSONAS: "/api/v1/auth/demo-personas",
     DEMO_LOGIN: "/api/v1/auth/demo-login",
@@ -31,6 +28,11 @@ export const CONSTANTS_API = {
     SYNC: "/api/v1/tenants/sync",
     MEMBERS: "/api/v1/tenants/members",
     MEMBER_BY_ID: (id: string) => `/api/v1/tenants/members/${id}`,
+    MY_SUBSCRIPTION_UPGRADES: "/api/v1/tenants/me/subscription-upgrades",
+    ADMIN_SUBSCRIPTION_UPGRADES: "/api/v1/tenants/subscription-upgrades",
+    REVIEW_SUBSCRIPTION_UPGRADE: (id: string) =>
+      `/api/v1/tenants/subscription-upgrades/${id}/review`,
+    SUBSCRIPTION_BY_ID: (id: string) => `/api/v1/tenants/${id}/subscription`,
   },
   LEDGER: {
     FUNDS: "/api/v1/ledger/funds",
@@ -84,6 +86,7 @@ export const CONSTANTS_API = {
     DIRECTORY: "/api/v1/public/directory",
     TV_SUMMARY: (slug: string) => `/api/v1/public/${slug}/tv-summary`,
     TENANT_IDENTITY: (slug: string) => `/api/v1/public/${slug}/identity`,
+    DOMAIN_CHECK: "/api/v1/public/domains/check",
     PRAYER_TIMES: "/api/v1/public/prayer-times",
   },
 } as const;

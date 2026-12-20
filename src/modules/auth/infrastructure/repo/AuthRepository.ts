@@ -9,12 +9,9 @@ import type {
   ChangePasswordRequestDTO,
   DemoLoginRequestDTO,
   DemoPersonaKey,
-  ForgotPasswordRequestDTO,
   LoginRequestDTO,
   LogoutRequestDTO,
   RefreshTokenRequestDTO,
-  RegisterTenantRequestDTO,
-  ResetPasswordRequestDTO,
   VerifyEmailRequestDTO,
 } from "@/modules/auth/domain/dto/AuthRequestDTO";
 import type {
@@ -248,36 +245,6 @@ export class AuthRepository implements IAuthRepository {
     return Result.ok(session);
   }
 
-  public async registerTenant(
-    dto: RegisterTenantRequestDTO,
-  ): Promise<Result<AuthSession, AppError>> {
-    const res = await this.requestGateway<BackendAuthPayload>(
-      "POST",
-      CONSTANTS_API.AUTH.REGISTER_TENANT,
-      {
-        slug: dto.tenantSlug,
-        mosque_name: dto.mosqueName,
-        tenant_slug: dto.tenantSlug,
-        full_name: dto.fullName,
-        email: dto.email,
-        password: dto.password,
-        ...(dto.phone ? { phone: dto.phone } : {}),
-      },
-      { [TENANT_SLUG_HEADER]: dto.tenantSlug },
-    );
-    if (res.isFailure) {
-      return Result.fail(res.getError());
-    }
-    const { payload, sessionCookieToken } = res.getValue();
-    const enrichedPayload: BackendAuthPayload = {
-      ...payload,
-      ...(sessionCookieToken && !payload.accessToken && !payload.access_token
-        ? { accessToken: sessionCookieToken }
-        : {}),
-    };
-    return Result.ok(AuthMapper.toDomain(enrichedPayload, dto.tenantSlug));
-  }
-
   public async refreshToken(
     dto: RefreshTokenRequestDTO,
   ): Promise<Result<AuthSession, AppError>> {
@@ -346,50 +313,6 @@ export class AuthRepository implements IAuthRepository {
     });
   }
 
-  public async forgotPassword(
-    dto: ForgotPasswordRequestDTO,
-  ): Promise<Result<AuthMessageResponseDTO, AppError>> {
-    const res = await this.requestGateway<{ message?: string }>(
-      "POST",
-      CONSTANTS_API.AUTH.FORGOT_PASSWORD,
-      { email: dto.email },
-    );
-    if (res.isFailure) {
-      return Result.fail(res.getError());
-    }
-    return Result.ok({
-      message:
-        res.getValue().payload.message ??
-        "Tautan reset password telah dikirim ke email Anda.",
-    });
-  }
-
-  public async resetPassword(
-    dto: ResetPasswordRequestDTO,
-  ): Promise<Result<AuthMessageResponseDTO, AppError>> {
-    const otp = dto.otp ?? dto.token ?? "";
-    const res = await this.requestGateway<{ message?: string }>(
-      "POST",
-      CONSTANTS_API.AUTH.RESET_PASSWORD,
-      {
-        ...(dto.email ? { email: dto.email } : {}),
-        otp,
-        ...(dto.token ? { token: dto.token } : {}),
-        new_password: dto.newPassword,
-        ...(dto.confirmPassword
-          ? { confirm_password: dto.confirmPassword }
-          : {}),
-      },
-    );
-    if (res.isFailure) {
-      return Result.fail(res.getError());
-    }
-    return Result.ok({
-      message:
-        res.getValue().payload.message ?? "Password berhasil diperbarui.",
-    });
-  }
-
   public async changePassword(
     dto: ChangePasswordRequestDTO,
   ): Promise<Result<AuthMessageResponseDTO, AppError>> {
@@ -420,20 +343,83 @@ export class AuthRepository implements IAuthRepository {
   }
 
   public async getPublicTenantIdentity(
-    slug: string,
+    input: string | { slug?: string; domain?: string },
   ): Promise<Result<PublicTenantIdentityDTO | null, AppError>> {
-    const res = await this.requestGateway<{
+    interface RawTenantIdentity {
       slug?: string;
       mosque_name?: string;
       mosqueName?: string;
       name?: string;
+      mosque_code?: string | null;
+      mosqueCode?: string | null;
+      ltmnu_code?: string | null;
+      ltmnuCode?: string | null;
       mosque_type?: string | null;
       mosqueType?: string | null;
       region?: string | null;
       address?: string | null;
+      status?: string | null;
       public_transparency_enabled?: boolean;
       publicTransparencyEnabled?: boolean;
-    }>("GET", CONSTANTS_API.PUBLIC.TENANT_IDENTITY(slug));
+    }
+
+    const slug = (typeof input === "string" ? input : (input.slug ?? ""))
+      .trim()
+      .toLowerCase();
+    const domain = (typeof input === "string" ? "" : (input.domain ?? ""))
+      .trim()
+      .toLowerCase();
+
+    if (!slug && !domain) {
+      return Result.ok(null);
+    }
+
+    if (slug) {
+      const res = await this.requestGateway<RawTenantIdentity>(
+        "GET",
+        CONSTANTS_API.PUBLIC.TENANT_IDENTITY(encodeURIComponent(slug)),
+      );
+
+      if (res.isFailure) {
+        const err = res.getError();
+        if (err.statusCode === 404) {
+          return Result.ok(null);
+        }
+        return Result.fail(err);
+      }
+
+      const data = res.getValue().payload;
+      if (!data || (!data.mosque_name && !data.mosqueName && !data.name)) {
+        return Result.ok(null);
+      }
+
+      return Result.ok({
+        slug: data.slug ?? slug,
+        mosqueName: data.mosque_name ?? data.mosqueName ?? data.name ?? slug,
+        mosqueCode:
+          data.mosque_code ??
+          data.mosqueCode ??
+          data.ltmnu_code ??
+          data.ltmnuCode ??
+          null,
+        mosqueType: data.mosque_type ?? data.mosqueType ?? null,
+        region: data.region ?? null,
+        address: data.address ?? null,
+        status: data.status ?? null,
+        publicTransparencyEnabled: Boolean(
+          data.public_transparency_enabled ??
+            data.publicTransparencyEnabled ??
+            true,
+        ),
+      });
+    }
+
+    const res = await this.requestGateway<
+      RawTenantIdentity & { tenant?: RawTenantIdentity | null }
+    >(
+      "GET",
+      `${CONSTANTS_API.PUBLIC.DOMAIN_CHECK}?domain=${encodeURIComponent(domain)}`,
+    );
 
     if (res.isFailure) {
       const err = res.getError();
@@ -443,20 +429,33 @@ export class AuthRepository implements IAuthRepository {
       return Result.fail(err);
     }
 
-    const data = res.getValue().payload;
-    if (!data || (!data.mosque_name && !data.mosqueName && !data.name)) {
+    const payload = res.getValue().payload;
+    const tenant = payload?.tenant ?? payload;
+    if (
+      !tenant ||
+      !tenant.slug ||
+      (!tenant.mosque_name && !tenant.mosqueName && !tenant.name)
+    ) {
       return Result.ok(null);
     }
 
     return Result.ok({
-      slug: data.slug ?? slug,
-      mosqueName: data.mosque_name ?? data.mosqueName ?? data.name ?? slug,
-      mosqueType: data.mosque_type ?? data.mosqueType ?? null,
-      region: data.region ?? null,
-      address: data.address ?? null,
+      slug: tenant.slug,
+      mosqueName:
+        tenant.mosque_name ?? tenant.mosqueName ?? tenant.name ?? tenant.slug,
+      mosqueCode:
+        tenant.mosque_code ??
+        tenant.mosqueCode ??
+        tenant.ltmnu_code ??
+        tenant.ltmnuCode ??
+        null,
+      mosqueType: tenant.mosque_type ?? tenant.mosqueType ?? null,
+      region: tenant.region ?? null,
+      address: tenant.address ?? null,
+      status: tenant.status ?? null,
       publicTransparencyEnabled: Boolean(
-        data.public_transparency_enabled ??
-          data.publicTransparencyEnabled ??
+        tenant.public_transparency_enabled ??
+          tenant.publicTransparencyEnabled ??
           true,
       ),
     });

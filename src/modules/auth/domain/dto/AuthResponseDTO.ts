@@ -41,9 +41,11 @@ export interface AuthMessageResponseDTO {
 export interface PublicTenantIdentityDTO {
   slug: string;
   mosqueName: string;
+  mosqueCode?: string | null;
   mosqueType: string | null;
   region: string | null;
   address: string | null;
+  status?: string | null;
   publicTransparencyEnabled: boolean;
 }
 

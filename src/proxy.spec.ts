@@ -79,9 +79,42 @@ describe("proxy & tenant resolution", () => {
     }
 
     expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/tv")).toBe(true);
+    expect(isPublicPath("/al-ikhlas/tv")).toBe(true);
     expect(isPublicPath("/public")).toBe(true);
     expect(isPublicPath("/public/tv")).toBe(true);
     expect(isPublicPath("/api/auth/login")).toBe(true);
     expect(isPublicPath("/dashboard")).toBe(false);
+  });
+
+  it("injects x-tenant-domain for custom domains and x-tenant-slug for base subdomains", () => {
+    // Arrange
+    const customDomainReq = new NextRequest("http://localhost:3000/tv", {
+      headers: { host: "keuangan.masjidalikhlas.or.id" },
+    });
+    const subdomainReq = new NextRequest("http://localhost:3000/", {
+      headers: { host: "al-ikhlas.ltmnukotatangerang.com" },
+    });
+
+    // Act
+    const customRes = proxy(customDomainReq);
+    const subdomainRes = proxy(subdomainReq);
+
+    // Assert
+    expect(customRes.status).toBe(200);
+    expect(customRes.headers.get("x-middleware-request-x-tenant-domain")).toBe(
+      "keuangan.masjidalikhlas.or.id",
+    );
+    expect(
+      customRes.headers.get("x-middleware-request-x-tenant-slug"),
+    ).toBeNull();
+
+    expect(subdomainRes.status).toBe(200);
+    expect(subdomainRes.headers.get("x-middleware-request-x-tenant-slug")).toBe(
+      "al-ikhlas",
+    );
+    expect(
+      subdomainRes.headers.get("x-middleware-request-x-tenant-domain"),
+    ).toBeNull();
   });
 });

@@ -13,7 +13,13 @@ async function DashboardUsersContent() {
     redirect(ROUTES.DASHBOARD);
   }
   const canManage = role === "OWNER";
-  return <UserSection canManage={canManage} />;
+  return (
+    <UserSection
+      canManage={canManage}
+      planCode={session?.planCode}
+      subscriptionStatus={session?.subscriptionStatus}
+    />
+  );
 }
 
 export default function DashboardUsersPage() {

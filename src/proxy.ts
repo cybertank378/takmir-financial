@@ -93,6 +93,7 @@ export function isPublicPath(pathname: string): boolean {
   if (
     pathname === PUBLIC_ROUTES.PUBLIC_PREFIX ||
     pathname.startsWith(`${PUBLIC_ROUTES.PUBLIC_PREFIX}/`) ||
+    pathname === "/tv" ||
     /^\/[^/]+\/tv$/.test(pathname)
   ) {
     return true;
