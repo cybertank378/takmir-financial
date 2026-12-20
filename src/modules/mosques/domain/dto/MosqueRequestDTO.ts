@@ -21,6 +21,16 @@ export interface SubscriptionUpgradeRequestDTO {
   notes?: string;
 }
 
+export interface ReviewSubscriptionUpgradeRequestDTO {
+  action: "APPROVE" | "REJECT";
+  reason?: string;
+}
+
+export interface UpdateTenantSubscriptionRequestDTO {
+  planCode: "FREE" | "PRO" | "ENTERPRISE";
+  subscriptionStatus: "ACTIVE" | "TRIAL" | "PAST_DUE" | "CANCELED";
+}
+
 export interface UpdateMosqueStatusRequestDTO {
   status: Extract<
     MosqueStatus,

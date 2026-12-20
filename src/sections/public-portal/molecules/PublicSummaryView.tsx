@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Monitor } from "lucide-react";
+import { Download, HeartHandshake, Monitor } from "lucide-react";
 import Link from "next/link";
 import type { PublicDashboardDTO } from "@/modules/public-portal/domain/dto/PublicPortalDTO";
 import { FundRestrictionBadge } from "@/sections/journals/atoms/FundRestrictionBadge";
@@ -71,6 +71,20 @@ export function PublicSummaryView({
               Unduh Kas (CSV)
             </Button>
           </a>
+          <Link
+            href={`/donate/${dashboard.mosqueSlug}`}
+            className="w-full sm:w-auto"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              color="primary"
+              leftIcon={<HeartHandshake className="h-4 w-4" />}
+              className="min-h-11 w-full sm:w-auto"
+            >
+              Donasi QRIS
+            </Button>
+          </Link>
           <Link
             href={`/${dashboard.mosqueSlug}/tv`}
             className="w-full sm:w-auto"

@@ -1,21 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST as forgotPasswordRoute } from "@/app/api/auth/forgot-password/route";
 import { POST as loginRoute } from "@/app/api/auth/login/route";
 import { POST as logoutRoute } from "@/app/api/auth/logout/route";
 import { POST as refreshTokenRoute } from "@/app/api/auth/refresh-token/route";
-import { POST as registerRoute } from "@/app/api/auth/register/route";
-import { POST as resetPasswordRoute } from "@/app/api/auth/reset-password/route";
 import { POST as verifyEmailRoute } from "@/app/api/auth/verify-email/route";
 import { Result } from "@/core/base/Result";
 import { ApiError } from "@/core/errors/ApiError";
 import { runWithContext } from "@/libs/requestContext";
-import { ForgotPasswordUseCase } from "./application/usecases/ForgotPasswordUseCase";
 import { LoginUseCase } from "./application/usecases/LoginUseCase";
 import { LogoutUseCase } from "./application/usecases/LogoutUseCase";
 import { RefreshTokenUseCase } from "./application/usecases/RefreshTokenUseCase";
-import { RegisterTenantUseCase } from "./application/usecases/RegisterTenantUseCase";
-import { ResetPasswordUseCase } from "./application/usecases/ResetPasswordUseCase";
 import { VerifyEmailUseCase } from "./application/usecases/VerifyEmailUseCase";
 import { AuthSession } from "./domain/entities/AuthSession";
 import type { IAuthRepository } from "./domain/interfaces/IAuthRepository";
@@ -45,12 +39,9 @@ function makeSession(
 function createMockRepo(): IAuthRepository {
   return {
     login: vi.fn(),
-    registerTenant: vi.fn(),
     refreshToken: vi.fn(),
     logout: vi.fn(),
     verifyEmail: vi.fn(),
-    forgotPassword: vi.fn(),
-    resetPassword: vi.fn(),
   };
 }
 
@@ -59,7 +50,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     vi.restoreAllMocks();
   });
 
-  it("executes RefreshToken, Logout, VerifyEmail, ForgotPassword, and ResetPassword UseCases", async () => {
+  it("executes RefreshToken, Logout, and VerifyEmail UseCases", async () => {
     // Arrange
     const repo = createMockRepo();
     const session = makeSession();
@@ -67,12 +58,6 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     vi.mocked(repo.logout).mockResolvedValue(Result.ok(undefined));
     vi.mocked(repo.verifyEmail).mockResolvedValue(
       Result.ok({ message: "Verified" }),
-    );
-    vi.mocked(repo.forgotPassword).mockResolvedValue(
-      Result.ok({ message: "Sent" }),
-    );
-    vi.mocked(repo.resetPassword).mockResolvedValue(
-      Result.ok({ message: "Reset" }),
     );
 
     // Act & Assert: RefreshTokenUseCase (negative & positive)
@@ -84,7 +69,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     const okRefresh = await refreshUC.execute({ refreshToken: "rt-1" });
     expect(okRefresh.isSuccess).toBe(true);
 
-    // Act & Assert: Logout, VerifyEmail, ForgotPassword, ResetPassword
+    // Act & Assert: Logout & VerifyEmail
     expect(
       (await new LogoutUseCase(repo).execute({ accessToken: "at" })).isSuccess,
     ).toBe(true);
@@ -93,21 +78,6 @@ describe("Auth Module Full Suite (Triple-A)", () => {
         await new VerifyEmailUseCase(repo).execute({ token: " tok " })
       ).getValue().message,
     ).toBe("Verified");
-    expect(
-      (
-        await new ForgotPasswordUseCase(repo).execute({
-          email: " User@Masjid.ID ",
-        })
-      ).getValue().message,
-    ).toBe("Sent");
-    expect(
-      (
-        await new ResetPasswordUseCase(repo).execute({
-          token: " tok ",
-          newPassword: "newpassword123",
-        })
-      ).getValue().message,
-    ).toBe("Reset");
   });
 
   it("maps AuthMapper across snake_case, camelCase, nested user, and cookie payloads", () => {
@@ -168,23 +138,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     );
     expect(loginRes.isSuccess).toBe(true);
 
-    // 2. Register tenant success (raw payload without data envelope)
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify({ userId: "u2", accessToken: "at2" }), {
-        status: 201,
-      }),
-    );
-    const regRes = await repo.registerTenant({
-      mosqueName: "Masjid",
-      tenantSlug: "masjid-1",
-      fullName: "Ketua",
-      email: "k@m.id",
-      password: "password123",
-      phone: "0812345678",
-    });
-    expect(regRes.isSuccess).toBe(true);
-
-    // 3. Refresh, Logout, VerifyEmail, ForgotPassword, ResetPassword success
+    // 2. Refresh, Logout, VerifyEmail success
     fetchSpy.mockResolvedValueOnce(
       new Response(
         JSON.stringify({ data: { userId: "u1", accessToken: "at3" } }),
@@ -207,22 +161,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
       (await repo.verifyEmail({ token: "t" })).getValue().message,
     ).toContain("berhasil");
 
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: {} }), { status: 200 }),
-    );
-    expect(
-      (await repo.forgotPassword({ email: "a@m.id" })).getValue().message,
-    ).toContain("Tautan");
-
-    fetchSpy.mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: {} }), { status: 200 }),
-    );
-    expect(
-      (await repo.resetPassword({ token: "t", newPassword: "p" })).getValue()
-        .message,
-    ).toContain("diperbarui");
-
-    // 4. Negative: Upstream HTTP 401 & non-JSON 500 & network error 502
+    // 3. Negative: Upstream HTTP 401 & non-JSON 500 & network error 502
     fetchSpy.mockResolvedValueOnce(
       new Response(
         JSON.stringify({ message: "Salah", error: { code: "ERR_BAD" } }),
@@ -238,15 +177,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
       new Response("Plain error", { status: 500, statusText: "Server Error" }),
     );
     expect(
-      (
-        await repo.registerTenant({
-          mosqueName: "M",
-          tenantSlug: "m-1",
-          fullName: "A",
-          email: "a@m.id",
-          password: "password123",
-        })
-      ).getError().statusCode,
+      (await repo.refreshToken({ refreshToken: "rt" })).getError().statusCode,
     ).toBe(500);
 
     fetchSpy.mockRejectedValueOnce(new Error("ECONNREFUSED"));
@@ -254,12 +185,10 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     expect(netErr.isFailure).toBe(true);
     expect(netErr.getError().statusCode).toBe(502);
 
-    // 5. Negative: failure branches for refreshToken, verifyEmail, forgotPassword, resetPassword
+    // 4. Negative: failure branches for refreshToken, verifyEmail
     for (const fn of [
       () => repo.refreshToken({ refreshToken: "rt" }),
       () => repo.verifyEmail({ token: "t" }),
-      () => repo.forgotPassword({ email: "a@m.id" }),
-      () => repo.resetPassword({ token: "t", newPassword: "p" }),
     ]) {
       fetchSpy.mockResolvedValueOnce(
         new Response(JSON.stringify({ message: "Fail" }), { status: 400 }),
@@ -273,25 +202,15 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     const repo = createMockRepo();
     const session = makeSession();
     vi.mocked(repo.login).mockResolvedValue(Result.ok(session));
-    vi.mocked(repo.registerTenant).mockResolvedValue(Result.ok(session));
     vi.mocked(repo.refreshToken).mockResolvedValue(Result.ok(session));
     vi.mocked(repo.logout).mockResolvedValue(Result.ok(undefined));
     vi.mocked(repo.verifyEmail).mockResolvedValue(Result.ok({ message: "OK" }));
-    vi.mocked(repo.forgotPassword).mockResolvedValue(
-      Result.ok({ message: "OK" }),
-    );
-    vi.mocked(repo.resetPassword).mockResolvedValue(
-      Result.ok({ message: "OK" }),
-    );
 
     const controller = new AuthController({
       loginUseCase: new LoginUseCase(repo),
-      registerTenantUseCase: new RegisterTenantUseCase(repo),
       refreshTokenUseCase: new RefreshTokenUseCase(repo),
       logoutUseCase: new LogoutUseCase(repo),
       verifyEmailUseCase: new VerifyEmailUseCase(repo),
-      forgotPasswordUseCase: new ForgotPasswordUseCase(repo),
-      resetPasswordUseCase: new ResetPasswordUseCase(repo),
     });
 
     // Act & Assert: Login valid sets takmir_session cookie
@@ -323,46 +242,6 @@ describe("Auth Module Full Suite (Triple-A)", () => {
       }),
     );
     expect(failedLoginRes.status).toBe(401);
-
-    // Register valid & invalid
-    const regRes = await controller.register(
-      new Request("http://localhost/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({
-          mosqueName: "Masjid Agung",
-          tenantSlug: "masjid-agung",
-          fullName: "Ahmad",
-          email: "a@m.id",
-          password: "password123",
-        }),
-      }),
-    );
-    expect(regRes.status).toBe(201);
-
-    const badRegRes = await controller.register(
-      new Request("http://localhost/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ tenantSlug: "BAD" }),
-      }),
-    );
-    expect(badRegRes.status).toBe(400);
-
-    vi.mocked(repo.registerTenant).mockResolvedValueOnce(
-      Result.fail(new ApiError("Conflict", { statusCode: 409 })),
-    );
-    const failedRegRes = await controller.register(
-      new Request("http://localhost/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({
-          mosqueName: "Masjid Agung",
-          tenantSlug: "masjid-agung",
-          fullName: "Ahmad",
-          email: "a@m.id",
-          password: "password123",
-        }),
-      }),
-    );
-    expect(failedRegRes.status).toBe(409);
 
     // RefreshToken with valid cookie, partial JSON cookie, non-matching cookie, vs missing cookie
     const cookieVal = encodeURIComponent(AuthMapper.toCookiePayload(session));
@@ -419,7 +298,7 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.headers.get("set-cookie")).toContain("Max-Age=0");
 
-    // VerifyEmail, ForgotPassword, ResetPassword (valid & invalid)
+    // VerifyEmail (valid & invalid)
     expect(
       (
         await controller.verifyEmail(
@@ -436,53 +315,6 @@ describe("Auth Module Full Suite (Triple-A)", () => {
           new Request("http://localhost", {
             method: "POST",
             body: JSON.stringify({ email: "a@m.id", otp: "abc" }),
-          }),
-        )
-      ).status,
-    ).toBe(400);
-
-    expect(
-      (
-        await controller.forgotPassword(
-          new Request("http://localhost", {
-            method: "POST",
-            body: JSON.stringify({ email: "a@m.id" }),
-          }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await controller.forgotPassword(
-          new Request("http://localhost", {
-            method: "POST",
-            body: JSON.stringify({ email: "bad" }),
-          }),
-        )
-      ).status,
-    ).toBe(400);
-
-    expect(
-      (
-        await controller.resetPassword(
-          new Request("http://localhost", {
-            method: "POST",
-            body: JSON.stringify({
-              email: "a@m.id",
-              otp: "123456",
-              newPassword: "password123",
-              confirmPassword: "password123",
-            }),
-          }),
-        )
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await controller.resetPassword(
-          new Request("http://localhost", {
-            method: "POST",
-            body: JSON.stringify({ token: "", newPassword: "1" }),
           }),
         )
       ).status,
@@ -507,23 +339,11 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     // Act & Assert: Hook positive
     await act(async () => {
       await result.current.login({ email: "a@m.id", password: "password123" });
-      await result.current.register({
-        mosqueName: "Masjid",
-        tenantSlug: "masjid-1",
-        fullName: "Ahmad",
-        email: "a@m.id",
-        password: "password123",
-      });
       await result.current.refreshToken();
       await result.current.logout();
       await result.current.verifyEmail({ token: "t" });
-      await result.current.forgotPassword({ email: "a@m.id" });
-      await result.current.resetPassword({
-        token: "t",
-        newPassword: "password123",
-      });
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(7);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
 
     // Act & Assert: Hook negative error state
     fetchSpy.mockResolvedValueOnce(
@@ -546,12 +366,9 @@ describe("Auth Module Full Suite (Triple-A)", () => {
     // Act & Assert: Route Handlers (_factory + route.ts)
     for (const routeHandler of [
       loginRoute,
-      registerRoute,
       refreshTokenRoute,
       logoutRoute,
       verifyEmailRoute,
-      forgotPasswordRoute,
-      resetPasswordRoute,
     ]) {
       const res = await routeHandler(
         new Request("http://localhost/api/auth/test", {

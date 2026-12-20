@@ -1,6 +1,13 @@
 "use client";
 
-import { CheckCircle2, Copy, Globe, RefreshCw, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Copy,
+  Globe,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import Badge from "@/shared-ui/components/Badge";
@@ -28,6 +35,7 @@ export interface CustomDomainCardProps {
   readonly compact?: boolean;
   readonly isLoading?: boolean;
   readonly canManage?: boolean;
+  readonly verifyError?: string | null;
   readonly onSaveDomain: (domain: string) => Promise<void> | void;
   readonly onVerifyDomain: () => Promise<void> | void;
   readonly onRemoveDomain: () => Promise<void> | void;
@@ -58,6 +66,7 @@ export function CustomDomainCard({
   compact = false,
   isLoading = false,
   canManage = true,
+  verifyError = null,
   onSaveDomain,
   onVerifyDomain,
   onRemoveDomain,
@@ -234,7 +243,7 @@ export function CustomDomainCard({
               mosque.customDomainStatus === "FAILED") &&
               activeDomain && (
                 <div className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <h3 className="text-sm font-bold text-slate-900">
                       Instruksi Konfigurasi DNS
                     </h3>
@@ -243,7 +252,33 @@ export function CustomDomainCard({
                       (Cloudflare, Niagahoster, Rumahweb, dll.), lalu klik
                       tombol verifikasi.
                     </p>
+                    <p className="text-xs font-medium text-amber-900">
+                      Catatan CNAME: arahkan CNAME ke{" "}
+                      <span className="font-mono font-semibold">
+                        {cnameTarget}
+                      </span>{" "}
+                      (jika menggunakan Cloudflare pada domain masjid, matikan
+                      proxy / pilih DNS Only - awan abu-abu saat verifikasi).
+                    </p>
                   </div>
+
+                  {verifyError || mosque.customDomainStatus === "FAILED" ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold">
+                          Verifikasi DNS Gagal (DNS_VERIFICATION_FAILED)
+                        </p>
+                        <p>
+                          {verifyError ||
+                            "Record TXT atau CNAME belum terdeteksi pada DNS domain Anda. Pastikan propagasi DNS selesai dan proxy Cloudflare dimatikan (DNS Only)."}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div className="overflow-x-auto">
                     <Table>

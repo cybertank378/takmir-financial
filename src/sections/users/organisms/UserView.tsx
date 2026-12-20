@@ -9,17 +9,29 @@ import { useUserApi } from "@/modules/users/presentation/hooks/useUserApi";
 import { InviteUserFormView } from "@/sections/users/molecules/InviteUserFormView";
 import { UserTableView } from "@/sections/users/molecules/UserTableView";
 import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
+import Badge from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
+import {
+  normalizePlanCode,
+  SAAS_MEMBER_QUOTA,
+  UpgradePromptCard,
+} from "@/shared-ui/components/FeatureGate";
 import { Modal } from "@/shared-ui/components/Modal";
 import Skeleton from "@/shared-ui/components/Skeleton";
 import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
 
 export interface UserViewProps {
   readonly canManage?: boolean;
+  readonly planCode?: string | null;
+  readonly subscriptionStatus?: string | null;
 }
 
-export function UserView({ canManage = false }: UserViewProps) {
+export function UserView({
+  canManage = false,
+  planCode,
+  subscriptionStatus,
+}: UserViewProps) {
   const { isOnline } = useNetworkStatus();
   const { paginate, invite, updateRole, deactivate, isLoading } = useUserApi();
   const [members, setMembers] = useState<UserMemberResponseDTO[]>([]);
@@ -93,23 +105,41 @@ export function UserView({ canManage = false }: UserViewProps) {
     }
   };
 
+  const normalizedPlan = normalizePlanCode(planCode);
+  const memberQuota = SAAS_MEMBER_QUOTA[normalizedPlan];
+  const activeMembersCount = members.filter((m) => m.isActive).length;
+  const isQuotaReached =
+    memberQuota !== null && activeMembersCount >= memberQuota;
+  const quotaBadgeLabel =
+    memberQuota === null
+      ? `Kuota Pengurus: ${activeMembersCount} Aktif · Tanpa Batas (ENTERPRISE)`
+      : `Kuota Pengurus: ${activeMembersCount} / ${memberQuota} Aktif (Paket ${normalizedPlan})`;
+
   return (
-    <>
+    <div className="space-y-4">
       <Card
         title="Pengurus DKM"
         subtitle="Kelola hak akses Ketua DKM, Bendahara, Pengawas, dan Pengurus Masjid."
         headerAction={
-          canManage ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={!isOnline}
-              leftIcon={<UserPlus className="h-4 w-4" />}
-              onClick={() => setIsInviteOpen(true)}
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="soft"
+              color={isQuotaReached ? "warning" : "primary"}
             >
-              Undang Pengurus
-            </Button>
-          ) : undefined
+              {quotaBadgeLabel}
+            </Badge>
+            {canManage ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={!isOnline || isQuotaReached}
+                leftIcon={<UserPlus className="h-4 w-4" />}
+                onClick={() => setIsInviteOpen(true)}
+              >
+                Undang Pengurus
+              </Button>
+            ) : null}
+          </div>
         }
       >
         {isInitializing ? (
@@ -128,6 +158,16 @@ export function UserView({ canManage = false }: UserViewProps) {
           />
         )}
       </Card>
+
+      {!isInitializing && isQuotaReached ? (
+        <UpgradePromptCard
+          feature={
+            normalizedPlan === "PRO" ? "unlimited_users" : "custom_domain"
+          }
+          currentPlan={normalizedPlan}
+          subscriptionStatus={subscriptionStatus}
+        />
+      ) : null}
 
       {canManage ? (
         <>
@@ -167,6 +207,6 @@ export function UserView({ canManage = false }: UserViewProps) {
           </Modal>
         </>
       ) : null}
-    </>
+    </div>
   );
 }

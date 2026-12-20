@@ -5,7 +5,10 @@ import type {
   SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
-import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import type {
+  MosqueResponseDTO,
+  SubscriptionUpgradeItemDTO,
+} from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
 import { CustomDomainCard } from "@/sections/mosques/molecules/CustomDomainCard";
 import { MosqueFormView } from "@/sections/mosques/molecules/MosqueFormView";
@@ -41,18 +44,44 @@ export function EditMosqueView({
     verifyCustomDomain,
     removeCustomDomain,
     requestSubscriptionUpgrade,
+    listSubscriptionUpgrades,
     isLoading,
   } = useMosqueApi();
   const [profile, setProfile] = useState<MosqueResponseDTO | null>(null);
+  const [pendingUpgrade, setPendingUpgrade] =
+    useState<SubscriptionUpgradeItemDTO | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isSyncingMaster, setIsSyncingMaster] = useState(false);
+  const [domainVerifyError, setDomainVerifyError] = useState<string | null>(
+    null,
+  );
   const [activeTab, setActiveTab] = useState<ProfileWorkspaceTab>("governance");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (
+      tabParam === "governance" ||
+      tabParam === "identity" ||
+      tabParam === "domain_plan"
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, []);
 
   const loadProfile = useCallback(async () => {
     setIsInitializing(true);
     try {
-      const data = await getMyProfile();
+      const [data, upgrades] = await Promise.all([
+        getMyProfile(),
+        typeof listSubscriptionUpgrades === "function"
+          ? listSubscriptionUpgrades().catch(() => [])
+          : Promise.resolve([]),
+      ]);
       setProfile(data);
+      const pending =
+        upgrades.find((u) => u.status.toUpperCase() === "PENDING") ?? null;
+      setPendingUpgrade(pending);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Gagal memuat profil masjid.";
@@ -60,7 +89,7 @@ export function EditMosqueView({
     } finally {
       setIsInitializing(false);
     }
-  }, [getMyProfile]);
+  }, [getMyProfile, listSubscriptionUpgrades]);
 
   useEffect(() => {
     void loadProfile();
@@ -108,6 +137,7 @@ export function EditMosqueView({
   }
 
   const handleSaveCustomDomain = async (domain: string) => {
+    setDomainVerifyError(null);
     try {
       const setup = await setCustomDomain({ customDomain: domain });
       setProfile((prev) =>
@@ -134,6 +164,7 @@ export function EditMosqueView({
   };
 
   const handleVerifyCustomDomain = async () => {
+    setDomainVerifyError(null);
     try {
       const verified = await verifyCustomDomain();
       setProfile(verified);
@@ -143,11 +174,13 @@ export function EditMosqueView({
         error instanceof Error
           ? error.message
           : "Verifikasi DNS belum berhasil. Periksa propagasi DNS Anda.";
+      setDomainVerifyError(message);
       showErrorToast(message);
     }
   };
 
   const handleRemoveCustomDomain = async () => {
+    setDomainVerifyError(null);
     try {
       const removed = await removeCustomDomain();
       setProfile(removed);
@@ -165,6 +198,13 @@ export function EditMosqueView({
     try {
       const res = await requestSubscriptionUpgrade(dto);
       showSuccessToast(res.message);
+      const upgrades =
+        typeof listSubscriptionUpgrades === "function"
+          ? await listSubscriptionUpgrades().catch(() => [])
+          : [];
+      const pending =
+        upgrades.find((u) => u.status.toUpperCase() === "PENDING") ?? null;
+      setPendingUpgrade(pending);
     } catch (error) {
       const message =
         error instanceof Error
@@ -237,6 +277,7 @@ export function EditMosqueView({
           <SubscriptionUpgradeCard
             currentPlan={profile.planCode}
             subscriptionStatus={profile.subscriptionStatus}
+            pendingUpgrade={pendingUpgrade}
             canRequestUpgrade={canEditGovernance}
             isSubmitting={isLoading}
             onRequestUpgrade={handleRequestUpgrade}
@@ -247,6 +288,7 @@ export function EditMosqueView({
             compact
             isLoading={isLoading}
             canManage={canEditGovernance}
+            verifyError={domainVerifyError}
             onSaveDomain={handleSaveCustomDomain}
             onVerifyDomain={handleVerifyCustomDomain}
             onRemoveDomain={handleRemoveCustomDomain}

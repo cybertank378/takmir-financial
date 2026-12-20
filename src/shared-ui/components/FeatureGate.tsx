@@ -14,7 +14,15 @@ export type SaaSFeatureKey =
   | "custom_domain"
   | "bank_reconciliation"
   | "unlimited_users"
-  | "recurring_pledges";
+  | "recurring_pledges"
+  | "annual_donor_summary";
+
+export const SAAS_MEMBER_QUOTA: Readonly<Record<SaaSPlanCode, number | null>> =
+  {
+    FREE: 3,
+    PRO: 15,
+    ENTERPRISE: null,
+  };
 
 export interface SaaSFeatureDefinition {
   readonly key: SaaSFeatureKey;
@@ -60,6 +68,13 @@ export const SAAS_FEATURE_CATALOG: Readonly<
       "Tambahkan seluruh anggota takmir, bendahara, dan pengawas tanpa batasan kuota akun.",
     minPlan: "ENTERPRISE",
   },
+  annual_donor_summary: {
+    key: "annual_donor_summary",
+    label: "Ringkasan Donatur Tahunan",
+    description:
+      "Rekapitulasi kontribusi tahunan per donatur beserta ekspor rekapitulasi untuk masjid skala besar.",
+    minPlan: "ENTERPRISE",
+  },
 };
 
 export function normalizePlanCode(planCode?: string | null): SaaSPlanCode {
@@ -71,8 +86,17 @@ export function normalizePlanCode(planCode?: string | null): SaaSPlanCode {
 
 export function isSubscriptionEntitled(
   subscriptionStatus?: string | null,
+  planCode?: string | null,
 ): boolean {
   const upper = subscriptionStatus?.trim().toUpperCase() ?? "";
+  if (normalizePlanCode(planCode) === "FREE") {
+    return (
+      upper === "" ||
+      upper === "ACTIVE" ||
+      upper === "TRIAL" ||
+      upper === "INACTIVE"
+    );
+  }
   return upper === "ACTIVE" || upper === "TRIAL";
 }
 
@@ -81,13 +105,12 @@ export function hasFeatureAccess(
   planCode?: string | null,
   subscriptionStatus?: string | null,
 ): boolean {
-  if (!isSubscriptionEntitled(subscriptionStatus)) {
-    return false;
-  }
-
   const currentPlan = normalizePlanCode(planCode);
   const requiredPlan = SAAS_FEATURE_CATALOG[feature].minPlan;
-  return PLAN_RANK[currentPlan] >= PLAN_RANK[requiredPlan];
+  if (PLAN_RANK[currentPlan] < PLAN_RANK[requiredPlan]) {
+    return false;
+  }
+  return isSubscriptionEntitled(subscriptionStatus, planCode);
 }
 
 export interface UpgradePromptCardProps {
@@ -105,7 +128,7 @@ export function UpgradePromptCard({
 }: UpgradePromptCardProps) {
   const meta = SAAS_FEATURE_CATALOG[feature];
   const normalizedPlan = normalizePlanCode(currentPlan);
-  const isEntitled = isSubscriptionEntitled(subscriptionStatus);
+  const isEntitled = isSubscriptionEntitled(subscriptionStatus, currentPlan);
 
   return (
     <Card className="border-amber-200/80 bg-amber-50/40">
@@ -147,7 +170,7 @@ export function UpgradePromptCard({
           </Button>
         ) : (
           <Link
-            href={`${PROTECTED_ROUTES.PROFILE}#subscription-upgrade`}
+            href={`${PROTECTED_ROUTES.MOSQUES}?tab=domain_plan#subscription-upgrade`}
             className="w-full shrink-0 sm:w-auto"
           >
             <Button

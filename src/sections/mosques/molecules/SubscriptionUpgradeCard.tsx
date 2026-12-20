@@ -3,6 +3,7 @@
 import { ArrowRight, Check, CheckCircle2, Crown, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { SubscriptionUpgradeRequestDTO } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
+import type { SubscriptionUpgradeItemDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { Badge } from "@/shared-ui/components/Badge";
 import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
@@ -17,6 +18,7 @@ import TextAreaField from "@/shared-ui/components/TextAreaField";
 export interface SubscriptionUpgradeCardProps {
   readonly currentPlan?: string | null;
   readonly subscriptionStatus?: string | null;
+  readonly pendingUpgrade?: SubscriptionUpgradeItemDTO | null;
   readonly canRequestUpgrade?: boolean;
   readonly isSubmitting?: boolean;
   readonly onRequestUpgrade: (
@@ -86,6 +88,7 @@ function resolveDefaultTargetPlan(current: SaaSPlanCode): UpgradeTargetPlan {
 export function SubscriptionUpgradeCard({
   currentPlan,
   subscriptionStatus,
+  pendingUpgrade = null,
   canRequestUpgrade = true,
   isSubmitting = false,
   onRequestUpgrade,
@@ -191,16 +194,16 @@ export function SubscriptionUpgradeCard({
           </div>
         </div>
 
-        {submittedPlan ? (
+        {pendingUpgrade || submittedPlan ? (
           <output
             aria-live="polite"
             className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-900"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <span>
-              Pengajuan upgrade dari paket{" "}
-              <strong>{normalizedCurrentPlan}</strong> ke{" "}
-              <strong>{submittedPlan}</strong> telah dikirim ke Admin Platform.
+              Menunggu Persetujuan Upgrade ke{" "}
+              <strong>{pendingUpgrade?.targetPlan ?? submittedPlan}</strong>{" "}
+              (dari paket <strong>{normalizedCurrentPlan}</strong>).
             </span>
           </output>
         ) : null}

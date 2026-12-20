@@ -22,12 +22,9 @@ function createStubAuthRepo(
 ): IAuthRepository {
   return {
     login: vi.fn(),
-    registerTenant: vi.fn(),
     refreshToken: vi.fn(),
     logout: vi.fn(),
     verifyEmail: vi.fn(),
-    forgotPassword: vi.fn(),
-    resetPassword: vi.fn(),
     getDemoPersonas: vi.fn(async () => Result.ok([...DEFAULT_DEMO_PERSONAS])),
     demoLogin: vi.fn(async ({ persona }) => {
       const isPlatform = persona === "SUPER_ADMIN" || persona === "ADMIN_LTMNU";
@@ -58,12 +55,9 @@ function createStubAuthRepo(
 function createController(repo: IAuthRepository): AuthController {
   return new AuthController({
     loginUseCase: { execute: vi.fn() } as never,
-    registerTenantUseCase: { execute: vi.fn() } as never,
     refreshTokenUseCase: { execute: vi.fn() } as never,
     logoutUseCase: { execute: vi.fn() } as never,
     verifyEmailUseCase: { execute: vi.fn() } as never,
-    forgotPasswordUseCase: { execute: vi.fn() } as never,
-    resetPasswordUseCase: { execute: vi.fn() } as never,
     getDemoPersonasUseCase: new GetDemoPersonasUseCase(repo),
     demoLoginUseCase: new DemoLoginUseCase(repo),
   });

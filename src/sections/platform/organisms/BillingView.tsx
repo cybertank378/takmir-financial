@@ -1,13 +1,27 @@
 "use client";
 
-import { CreditCard, Layers, Search, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  CreditCard,
+  Layers,
+  Search,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { MosqueResponseDTO } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
+import type {
+  MosqueResponseDTO,
+  SubscriptionUpgradeItemDTO,
+} from "@/modules/mosques/domain/dto/MosqueResponseDTO";
 import { useMosqueApi } from "@/modules/mosques/presentation/hooks/useMosqueApi";
 import { DashboardKpiCard } from "@/sections/dashboard/atoms/DashboardKpiCard";
 import Badge from "@/shared-ui/components/Badge";
+import { Button } from "@/shared-ui/components/Button";
 import { Card } from "@/shared-ui/components/Card";
 import { EmptyState } from "@/shared-ui/components/EmptyState";
+import { normalizePlanCode } from "@/shared-ui/components/FeatureGate";
+import FormControl from "@/shared-ui/components/Form/FormControl";
+import { Modal } from "@/shared-ui/components/Modal";
 import SelectField, {
   type SelectOption,
 } from "@/shared-ui/components/SelectField";
@@ -21,8 +35,9 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@/shared-ui/components/Table";
+import TextAreaField from "@/shared-ui/components/TextAreaField";
 import TextField from "@/shared-ui/components/TextField";
-import { showErrorToast } from "@/shared-ui/components/Toast";
+import { showErrorToast, showSuccessToast } from "@/shared-ui/components/Toast";
 
 const PLAN_OPTIONS: readonly SelectOption[] = [
   { value: "ALL", label: "Semua Paket" },
@@ -71,18 +86,64 @@ const SAAS_PLAN_MATRIX: readonly PlanMatrixRow[] = [
   },
 ];
 
+const SUBSCRIPTION_PLAN_OPTIONS: readonly SelectOption[] = [
+  { value: "FREE", label: "FREE — Dasar ISAK 35 (Maks. 3 Pengurus)" },
+  {
+    value: "PRO",
+    label: "PRO — Custom Domain, CSV, Ikrar (Maks. 15 Pengurus)",
+  },
+  {
+    value: "ENTERPRISE",
+    label: "ENTERPRISE — Tanpa Batas Pengurus & Prioritas",
+  },
+];
+
+const SUBSCRIPTION_STATUS_OPTIONS: readonly SelectOption[] = [
+  { value: "ACTIVE", label: "ACTIVE (Aktif)" },
+  { value: "TRIAL", label: "TRIAL (Masa Percobaan)" },
+  { value: "PAST_DUE", label: "PAST_DUE (Menunggu Pembayaran)" },
+  { value: "CANCELED", label: "CANCELED (Dibatalkan)" },
+];
+
 export function BillingView() {
-  const { paginateAll } = useMosqueApi();
+  const {
+    paginateAll,
+    listSubscriptionUpgrades,
+    reviewSubscriptionUpgrade,
+    updateTenantSubscription,
+    isLoading,
+  } = useMosqueApi();
   const [tenants, setTenants] = useState<readonly MosqueResponseDTO[]>([]);
+  const [upgrades, setUpgrades] = useState<
+    readonly SubscriptionUpgradeItemDTO[]
+  >([]);
   const [isInitializing, setIsInitializing] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [planFilter, setPlanFilter] = useState("ALL");
 
+  const [reviewTarget, setReviewTarget] = useState<{
+    item: SubscriptionUpgradeItemDTO;
+    action: "APPROVE" | "REJECT";
+  } | null>(null);
+  const [reviewReason, setReviewReason] = useState("");
+
+  const [editTenant, setEditTenant] = useState<MosqueResponseDTO | null>(null);
+  const [editPlanCode, setEditPlanCode] = useState<
+    "FREE" | "PRO" | "ENTERPRISE"
+  >("FREE");
+  const [editSubStatus, setEditSubStatus] = useState<
+    "ACTIVE" | "TRIAL" | "PAST_DUE" | "CANCELED"
+  >("ACTIVE");
+
   const loadTenants = useCallback(async () => {
     setIsInitializing(true);
     try {
-      const res = await paginateAll({ page: 1, limit: 100 });
+      const [res, upgradeItems] = await Promise.all([
+        paginateAll({ page: 1, limit: 100 }),
+        listSubscriptionUpgrades().catch(() => []),
+      ]);
       setTenants(res.items);
+      setUpgrades(upgradeItems);
     } catch (error) {
       const message =
         error instanceof Error
@@ -92,11 +153,74 @@ export function BillingView() {
     } finally {
       setIsInitializing(false);
     }
-  }, [paginateAll]);
+  }, [listSubscriptionUpgrades, paginateAll]);
 
   useEffect(() => {
     void loadTenants();
   }, [loadTenants]);
+
+  const pendingUpgrades = useMemo(
+    () => upgrades.filter((u) => u.status.toUpperCase() === "PENDING"),
+    [upgrades],
+  );
+
+  const handleConfirmReview = async () => {
+    if (!reviewTarget) return;
+    try {
+      await reviewSubscriptionUpgrade(reviewTarget.item.id, {
+        action: reviewTarget.action,
+        reason: reviewReason.trim() || undefined,
+      });
+      showSuccessToast(
+        reviewTarget.action === "APPROVE"
+          ? `Upgrade ${reviewTarget.item.mosqueName} ke ${reviewTarget.item.targetPlan} disetujui.`
+          : `Pengajuan upgrade ${reviewTarget.item.mosqueName} ditolak.`,
+      );
+      setReviewTarget(null);
+      setReviewReason("");
+      await loadTenants();
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error
+          ? error.message
+          : "Gagal memproses review pengajuan upgrade.",
+      );
+    }
+  };
+
+  const openEditPlanModal = (tenant: MosqueResponseDTO) => {
+    setEditTenant(tenant);
+    setEditPlanCode(normalizePlanCode(tenant.planCode));
+    const upperStatus = tenant.subscriptionStatus?.toUpperCase();
+    setEditSubStatus(
+      upperStatus === "TRIAL" ||
+        upperStatus === "PAST_DUE" ||
+        upperStatus === "CANCELED"
+        ? upperStatus
+        : "ACTIVE",
+    );
+  };
+
+  const handleConfirmUpdatePlan = async () => {
+    if (!editTenant) return;
+    try {
+      await updateTenantSubscription(editTenant.id, {
+        planCode: editPlanCode,
+        subscriptionStatus: editSubStatus,
+      });
+      showSuccessToast(
+        `Paket langganan ${editTenant.name} diperbarui ke ${editPlanCode}.`,
+      );
+      setEditTenant(null);
+      await loadTenants();
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error
+          ? error.message
+          : "Gagal memperbarui paket langganan tenant.",
+      );
+    }
+  };
 
   const counts = useMemo(() => {
     let free = 0;
@@ -199,6 +323,98 @@ export function BillingView() {
       </Card>
 
       <Card
+        title="Antrean Pengajuan Upgrade Paket"
+        subtitle="Setujui atau tolak permintaan peningkatan paket langganan dari Ketua DKM."
+        headerAction={
+          <Badge
+            color={pendingUpgrades.length > 0 ? "warning" : "secondary"}
+            variant="soft"
+          >
+            {pendingUpgrades.length} Menunggu Review
+          </Badge>
+        }
+      >
+        {pendingUpgrades.length === 0 ? (
+          <EmptyState
+            title="Tidak ada antrean pengajuan upgrade"
+            description="Seluruh permintaan upgrade paket dari pengurus masjid telah diproses."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Masjid / Musholla</TableHeaderCell>
+                  <TableHeaderCell>Paket Saat Ini</TableHeaderCell>
+                  <TableHeaderCell>Paket Tujuan</TableHeaderCell>
+                  <TableHeaderCell>Catatan DKM</TableHeaderCell>
+                  <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {pendingUpgrades.map((reqItem) => (
+                  <TableRow key={reqItem.id}>
+                    <TableCell className="font-semibold text-slate-900">
+                      {reqItem.mosqueName}
+                    </TableCell>
+                    <TableCell>
+                      <Badge color="secondary" variant="soft">
+                        {reqItem.currentPlan}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge color="primary" variant="soft">
+                        {reqItem.targetPlan}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-w-xs text-xs text-slate-600">
+                      {reqItem.notes || "-"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="filled"
+                          color="primary"
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                          onClick={() =>
+                            setReviewTarget({
+                              item: reqItem,
+                              action: "APPROVE",
+                            })
+                          }
+                          className="min-h-9"
+                        >
+                          Setujui Upgrade
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          color="error"
+                          leftIcon={<XCircle className="h-3.5 w-3.5" />}
+                          onClick={() =>
+                            setReviewTarget({
+                              item: reqItem,
+                              action: "REJECT",
+                            })
+                          }
+                          className="min-h-9"
+                        >
+                          Tolak
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </Card>
+
+      <Card
         title="Status Langganan per Tenant"
         subtitle="Daftar paket SaaS dan status aktivasi billing masjid/musholla."
       >
@@ -238,6 +454,9 @@ export function BillingView() {
                     <TableHeaderCell>Paket SaaS</TableHeaderCell>
                     <TableHeaderCell>Status Langganan</TableHeaderCell>
                     <TableHeaderCell>Status Tenant</TableHeaderCell>
+                    <TableHeaderCell className="text-right">
+                      Aksi
+                    </TableHeaderCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -261,12 +480,16 @@ export function BillingView() {
                           label={
                             tenant.subscriptionStatus === "ACTIVE"
                               ? "Langganan Aktif"
-                              : "Nonaktif"
+                              : tenant.subscriptionStatus === "TRIAL"
+                                ? "Trial"
+                                : tenant.subscriptionStatus || "Nonaktif"
                           }
                           tone={
                             tenant.subscriptionStatus === "ACTIVE"
                               ? "emerald"
-                              : "slate"
+                              : tenant.subscriptionStatus === "TRIAL"
+                                ? "amber"
+                                : "slate"
                           }
                         />
                       </TableCell>
@@ -288,6 +511,18 @@ export function BillingView() {
                           }
                         />
                       </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          color="primary"
+                          onClick={() => openEditPlanModal(tenant)}
+                          className="min-h-9"
+                        >
+                          Ubah Paket
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -296,6 +531,95 @@ export function BillingView() {
           )}
         </div>
       </Card>
+
+      {/* Modal Konfirmasi Review Upgrade */}
+      <Modal
+        open={Boolean(reviewTarget)}
+        onClose={() => {
+          setReviewTarget(null);
+          setReviewReason("");
+        }}
+        onSubmit={() => void handleConfirmReview()}
+        title={
+          reviewTarget?.action === "APPROVE"
+            ? "Setujui Upgrade Paket Tenant"
+            : "Tolak Pengajuan Upgrade Paket"
+        }
+        subtitle={
+          reviewTarget
+            ? `${reviewTarget.item.mosqueName} (${reviewTarget.item.currentPlan} → ${reviewTarget.item.targetPlan})`
+            : undefined
+        }
+        submitText={
+          reviewTarget?.action === "APPROVE"
+            ? "Ya, Setujui Upgrade"
+            : "Ya, Tolak Pengajuan"
+        }
+        cancelText="Batal"
+        submitColor={reviewTarget?.action === "APPROVE" ? "primary" : "error"}
+        submitLoading={isLoading}
+        size="sm"
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-700">
+            {reviewTarget?.action === "APPROVE"
+              ? `Paket langganan ${reviewTarget.item.mosqueName} akan langsung ditingkatkan ke ${reviewTarget.item.targetPlan}.`
+              : `Pengajuan upgrade dari ${reviewTarget?.item.mosqueName} akan ditolak.`}
+          </p>
+          <TextAreaField
+            label="Catatan / Alasan (Opsional)"
+            value={reviewReason}
+            onChange={(e) => setReviewReason(e.target.value)}
+            placeholder="Tambahkan catatan untuk pengurus masjid..."
+            maxLength={300}
+            maxLengthValue={300}
+            showCounter
+          />
+        </div>
+      </Modal>
+
+      {/* Modal Ubah Paket & Status Langganan Tenant */}
+      <Modal
+        open={Boolean(editTenant)}
+        onClose={() => setEditTenant(null)}
+        onSubmit={() => void handleConfirmUpdatePlan()}
+        title="Ubah Paket & Status Langganan"
+        subtitle={editTenant?.name}
+        submitText="Simpan Perubahan Paket"
+        cancelText="Batal"
+        submitColor="primary"
+        submitLoading={isLoading}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <FormControl>
+            <SelectField
+              label="Paket Langganan SaaS"
+              options={SUBSCRIPTION_PLAN_OPTIONS}
+              value={editPlanCode}
+              onChange={(e) =>
+                setEditPlanCode(e.target.value as "FREE" | "PRO" | "ENTERPRISE")
+              }
+            />
+          </FormControl>
+          <FormControl>
+            <SelectField
+              label="Status Langganan"
+              options={SUBSCRIPTION_STATUS_OPTIONS}
+              value={editSubStatus}
+              onChange={(e) =>
+                setEditSubStatus(
+                  e.target.value as
+                    | "ACTIVE"
+                    | "TRIAL"
+                    | "PAST_DUE"
+                    | "CANCELED",
+                )
+              }
+            />
+          </FormControl>
+        </div>
+      </Modal>
     </div>
   );
 }

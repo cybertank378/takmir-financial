@@ -2,6 +2,12 @@ import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { Result } from "@/core/base/Result";
 import { TENANT_DOMAIN_HEADER, TENANT_SLUG_HEADER } from "@/libs/constants/app";
+import { runWithContext } from "@/libs/requestContext";
+import { GetTenantContextUseCase } from "@/modules/auth/application/usecases/GetTenantContextUseCase";
+import { AuthSession } from "@/modules/auth/domain/entities/AuthSession";
+import type { IAuthRepository } from "@/modules/auth/domain/interfaces/IAuthRepository";
+import { AuthController } from "@/modules/auth/infrastructure/http/AuthController";
+import { AuthRepository } from "@/modules/auth/infrastructure/repo/AuthRepository";
 import { RemoveCustomDomainUseCase } from "@/modules/mosques/application/usecases/RemoveCustomDomainUseCase";
 import { SetCustomDomainUseCase } from "@/modules/mosques/application/usecases/SetCustomDomainUseCase";
 import { VerifyCustomDomainUseCase } from "@/modules/mosques/application/usecases/VerifyCustomDomainUseCase";
@@ -287,5 +293,158 @@ describe("Subdomain & Custom Domain Suite (Triple-A)", () => {
       MosqueAuthorizationPolicy.canManageCustomDomain(treasurer, "m-1")
         .isFailure,
     ).toBe(true);
+  });
+
+  it("GetTenantContextUseCase & AuthRepository meresolusi identitas masjid dari x-tenant-domain dan mengembalikan null saat 404 (Triple-A)", async () => {
+    // Arrange
+    const repo = new AuthRepository("http://127.0.0.1:2000");
+    const useCase = new GetTenantContextUseCase(repo);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            verified: true,
+            tenant: {
+              slug: "al-ikhlas",
+              mosque_name: "Masjid Agung Al-Ikhlas",
+              mosque_code: "LTMNU-367101",
+              mosque_type: "MASJID",
+              region: "Kec. Tangerang",
+              status: "ACTIVE",
+            },
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    // Act — Positif: domain terverifikasi
+    const found = await useCase.execute({
+      domain: "Keuangan.MasjidAlIkhlas.or.id",
+    });
+
+    // Assert
+    expect(found.isSuccess).toBe(true);
+    expect(found.getValue()).toEqual({
+      slug: "al-ikhlas",
+      mosqueName: "Masjid Agung Al-Ikhlas",
+      mosqueCode: "LTMNU-367101",
+      mosqueType: "MASJID",
+      region: "Kec. Tangerang",
+      address: null,
+      status: "ACTIVE",
+      publicTransparencyEnabled: true,
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:2000/api/v1/public/domains/check?domain=keuangan.masjidalikhlas.or.id",
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    // Act — Negatif: domain belum VERIFIED (404 dari backend)
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: "Domain not verified" }), {
+        status: 404,
+      }),
+    );
+    const notVerified = await useCase.execute({
+      domain: "belum-aktif.masjid.id",
+    });
+
+    // Assert
+    expect(notVerified.isSuccess).toBe(true);
+    expect(notVerified.getValue()).toBeNull();
+
+    // Act — Negatif: tanpa slug maupun domain
+    const emptyRes = await useCase.execute({});
+    expect(emptyRes.isSuccess).toBe(true);
+    expect(emptyRes.getValue()).toBeNull();
+    fetchSpy.mockRestore();
+  });
+
+  it("AuthController.getTenantContext membaca x-tenant-domain dan menulis host-only cookie tanpa Domain=.ltmnukotatangerang.com", async () => {
+    // Arrange
+    const getPublicTenantIdentity = vi.fn(async () =>
+      Result.ok({
+        slug: "al-ikhlas",
+        mosqueName: "Masjid Agung Al-Ikhlas",
+        mosqueCode: "LTMNU-01",
+        mosqueType: "MASJID",
+        region: "Kota Tangerang",
+        address: null,
+        status: "ACTIVE",
+        publicTransparencyEnabled: true,
+      }),
+    );
+    const session = AuthSession.create({
+      id: "u-1",
+      userId: "u-1",
+      tenantId: "t-1",
+      tenantSlug: "al-ikhlas",
+      role: "OWNER",
+      fullName: "H. Ahmad",
+      email: "ahmad@masjidalikhlas.or.id",
+      accessToken: "header.payload.sig",
+    });
+    const stubRepo: IAuthRepository = {
+      login: vi.fn(async () => Result.ok(session)),
+      refreshToken: vi.fn(),
+      logout: vi.fn(),
+      verifyEmail: vi.fn(),
+      getPublicTenantIdentity,
+    };
+    const controller = new AuthController({
+      loginUseCase: { execute: vi.fn(async () => Result.ok(session)) } as never,
+      refreshTokenUseCase: { execute: vi.fn() } as never,
+      logoutUseCase: { execute: vi.fn() } as never,
+      verifyEmailUseCase: { execute: vi.fn() } as never,
+      getTenantContextUseCase: new GetTenantContextUseCase(stubRepo),
+    });
+
+    // Act — 1. tenantContext dari RequestContext x-tenant-domain
+    const ctxRes = await runWithContext(
+      { requestId: "req-cd-1", tenantDomain: "keuangan.masjidalikhlas.or.id" },
+      () =>
+        controller.getTenantContext(
+          new Request(
+            "https://keuangan.masjidalikhlas.or.id/api/auth/tenant-context",
+          ),
+        ),
+    );
+    const ctxJson = (await ctxRes.json()) as {
+      data?: { slug?: string; mosqueName?: string } | null;
+    };
+
+    // Assert
+    expect(ctxRes.status).toBe(200);
+    expect(getPublicTenantIdentity).toHaveBeenCalledWith({
+      domain: "keuangan.masjidalikhlas.or.id",
+    });
+    expect(ctxJson.data?.slug).toBe("al-ikhlas");
+    expect(ctxJson.data?.mosqueName).toBe("Masjid Agung Al-Ikhlas");
+
+    // Act — 2. Login pada custom domain menghasilkan host-only cookie (tanpa Domain=)
+    const loginRes = await controller.login(
+      new Request("https://keuangan.masjidalikhlas.or.id/api/auth/login", {
+        method: "POST",
+        headers: {
+          host: "keuangan.masjidalikhlas.or.id",
+          "x-forwarded-host": "keuangan.masjidalikhlas.or.id",
+        },
+        body: JSON.stringify({
+          identifier: "ahmad@masjidalikhlas.or.id",
+          password: "password123",
+        }),
+      }),
+    );
+
+    // Assert — Set-Cookie bersifat host-only (Path=/) dan tidak mengikat Domain=.ltmnukotatangerang.com
+    const setCookieHeader = loginRes.headers.get("set-cookie") ?? "";
+    expect(loginRes.status).toBe(200);
+    expect(setCookieHeader).toContain("takmir_session=");
+    expect(setCookieHeader).toContain("takmir_ctx=");
+    expect(setCookieHeader).toContain("Path=/");
+    expect(setCookieHeader.toLowerCase()).not.toContain("domain=");
   });
 });
