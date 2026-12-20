@@ -6,7 +6,8 @@
 #   - `saas-db-network` (External PostgreSQL + PgBouncer:5432)
 #
 # Mendukung:
-#   1. Domain utama & Wildcard Subdomain (`*.ltmnukotatangerang.com`) via Traefik
+#   1. Wildcard Subdomain Tenant (`*.ltmnukotatangerang.com`, termasuk `app.`) via Traefik
+#      (mengecualikan root domain, www, takmirdigital, waha-takmir, dan api)
 #   2. Custom Domain per masjid (mis. `keuangan.masjidalikhlas.or.id`) via Traefik
 # =============================================================================
 
@@ -60,20 +61,20 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=saas-network"
-      # Router 1: Domain Utama & Wildcard Subdomain (*.ltmnukotatangerang.com)
-      # Priority 10 berada di bawah router spesifik (takmirdigital. / api.) agar tidak bentrok
-      - "traefik.http.routers.takmir-financial-subdomain.rule=HostRegexp(`^([a-z0-9-]+\\.)?ltmnukotatangerang\\.com$$`)"
+      # Router 1: Wildcard Subdomain Tenant (*.ltmnukotatangerang.com, termasuk app.)
+      # Mengecualikan root domain, www, takmirdigital, waha-takmir, dan api
+      - "traefik.http.routers.takmir-financial-subdomain.rule=HostRegexp(`^[a-z0-9-]+\\.ltmnukotatangerang\\.com$$`) && !Host(`www.ltmnukotatangerang.com`) && !Host(`takmirdigital.ltmnukotatangerang.com`) && !Host(`waha-takmir.ltmnukotatangerang.com`) && !Host(`api.ltmnukotatangerang.com`)"
       - "traefik.http.routers.takmir-financial-subdomain.priority=10"
-      - "traefik.http.routers.takmir-financial-subdomain.entrypoints=web"
+      - "traefik.http.routers.takmir-financial-subdomain.entrypoints=${TRAEFIK_ENTRYPOINTS:-web}"
       - "traefik.http.routers.takmir-financial-subdomain.service=takmir-financial-svc"
       # Router 2: Catch-all Custom Domain Masjid (mis. keuangan.masjidalikhlas.or.id)
-      - "traefik.http.routers.takmir-financial-custom-domain.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.takmir-financial-custom-domain.rule=PathPrefix(`/`) && !Host(`ltmnukotatangerang.com`) && !Host(`www.ltmnukotatangerang.com`) && !Host(`takmirdigital.ltmnukotatangerang.com`) && !Host(`waha-takmir.ltmnukotatangerang.com`) && !Host(`api.ltmnukotatangerang.com`)"
       - "traefik.http.routers.takmir-financial-custom-domain.priority=1"
-      - "traefik.http.routers.takmir-financial-custom-domain.entrypoints=web"
+      - "traefik.http.routers.takmir-financial-custom-domain.entrypoints=${TRAEFIK_ENTRYPOINTS:-web}"
       - "traefik.http.routers.takmir-financial-custom-domain.service=takmir-financial-svc"
       - "traefik.http.services.takmir-financial-svc.loadbalancer.server.port=2011"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2011/api/health || exit 1"]
+      test: [ "CMD-SHELL", "wget -qO- http://127.0.0.1:2011/api/health || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3

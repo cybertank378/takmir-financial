@@ -1,10 +1,7 @@
 export const APP_ROUTES = {
   HOME: "/",
   LOGIN: "/login",
-  REGISTER: "/register",
   VERIFY_EMAIL: "/verify-email",
-  FORGOT_PASSWORD: "/forgot-password",
-  RESET_PASSWORD: "/reset-password",
   CHANGE_PASSWORD: "/change-password",
   DASHBOARD: "/dashboard",
   JOURNALS: "/dashboard/journals",

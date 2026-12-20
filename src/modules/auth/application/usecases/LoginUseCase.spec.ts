@@ -8,12 +8,9 @@ import { LoginUseCase } from "./LoginUseCase";
 function createMockAuthRepo(): IAuthRepository {
   return {
     login: vi.fn(),
-    registerTenant: vi.fn(),
     refreshToken: vi.fn(),
     logout: vi.fn(),
     verifyEmail: vi.fn(),
-    forgotPassword: vi.fn(),
-    resetPassword: vi.fn(),
   };
 }
 

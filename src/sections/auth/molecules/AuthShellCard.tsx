@@ -11,7 +11,7 @@ import { Card } from "@/shared-ui/components/Card";
 import { CurrentYear } from "@/shared-ui/components/CurrentYear";
 
 export interface AuthShellCardProps {
-  readonly activeTab?: "login" | "register" | "none";
+  readonly activeTab?: "login" | "none";
   readonly showTenantBadge?: boolean;
   readonly initialTenantIdentity?: PublicTenantIdentityDTO | null;
   readonly children: ReactNode;
@@ -61,7 +61,7 @@ export function AuthShellCard({
               >
                 <Button
                   type="button"
-                  variant={activeTab === "register" ? "primary" : "ghost"}
+                  variant="ghost"
                   size="sm"
                   className="min-h-11 w-full"
                 >

@@ -109,6 +109,8 @@ pm2 startup
 ---
 
 ## 6. Operasional Docker Compose & Traefik (`docker-compose.yml`)
+> Panduan lengkap arsitektur produksi, alokasi port, multi-tenant Traefik, dan setup DNS CNAME / On-Demand SSL untuk Custom Domain Masjid tersedia di **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
+
 Container `takmir-financial-app` dibekali **PM2 (`ecosystem.config.js`)**, **OpenSSH & Tailscale SSH**, serta **`nano`**, dan terhubung ke external networks `saas-network` (Traefik + `api-gateway:2000`) dan `saas-db-network` (`saas-pgbouncer:5432`).
 
 Routing Traefik mendukung **2 mode domain sekaligus**:

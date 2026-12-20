@@ -14,7 +14,7 @@ import { AuthShellCard } from "@/sections/auth/molecules/AuthShellCard";
 import { DemoAccessCard } from "@/sections/auth/molecules/DemoAccessCard";
 import { LoginFormView } from "@/sections/auth/molecules/LoginFormView";
 import { isPlatformRole } from "@/security/rbacConfig";
-import { ROUTES } from "@/shared/constants/routes";
+import { EXTERNAL_URLS, ROUTES } from "@/shared/constants/routes";
 import { useNetworkStatus } from "@/shared/lib/pwa/useNetworkStatus";
 import { Button } from "@/shared-ui/components/Button";
 import Skeleton from "@/shared-ui/components/Skeleton";
@@ -36,8 +36,8 @@ export function resolvePostLoginTarget(
 ): PostLoginRedirectResult {
   if (user.onboardingRequired) {
     return {
-      target: `${ROUTES.REGISTER}?mode=activate`,
-      isExternal: false,
+      target: `${EXTERNAL_URLS.TAKMIR_DIGITAL_REGISTER}?mode=activate`,
+      isExternal: true,
     };
   }
 

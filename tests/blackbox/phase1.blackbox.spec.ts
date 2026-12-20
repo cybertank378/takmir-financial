@@ -19,7 +19,6 @@ import { UserMemberEntity } from "@/modules/users/domain/entities/UserMemberEnti
 import type { IUserRepository } from "@/modules/users/domain/interfaces/IUserRepository";
 import { UserController } from "@/modules/users/infrastructure/http/UserController";
 import { LoginView } from "@/sections/auth/organisms/LoginView";
-import { RegisterView } from "@/sections/auth/organisms/RegisterView";
 import { DashboardRoleRouter as DashboardPage } from "@/sections/dashboard/pages/DashboardRoleRouter";
 import * as AuthContextModule from "@/security/AuthContext";
 import { canAccess } from "@/security/fieldGuard";
@@ -61,7 +60,7 @@ describe("Fase 1 Blackbox Testing", () => {
     vi.restoreAllMocks();
   });
 
-  describe("1. End-to-End Form Login & Register Tenant", () => {
+  describe("1. End-to-End Form Login & Tautan Eksternal TakmirDigital", () => {
     it("mengirim POST /api/auth/login dan mengarahkan ke /dashboard saat kredensial valid", async () => {
       // Arrange
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -149,39 +148,26 @@ describe("Fase 1 Blackbox Testing", () => {
       expect(pushMock).not.toHaveBeenCalled();
     });
 
-    it("menolak submit register ketika subdomain memiliki spasi/huruf kapital dan tidak memanggil API", async () => {
-      // Arrange
-      const fetchSpy = vi.spyOn(globalThis, "fetch");
-      render(createElement(RegisterView, { initialTenantIdentity: null }));
-
-      // Act
-      fireEvent.change(screen.getByPlaceholderText("Masjid Agung Al-Ikhlas"), {
-        target: { value: "Masjid Al Ikhlas" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("masjid-al-ikhlas"), {
-        target: { value: "Masjid Tidak Valid!" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("H. Ahmad Fauzi"), {
-        target: { value: "H. Ahmad" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("ketua@masjid.id"), {
-        target: { value: "ketua@masjid.id" },
-      });
-      fireEvent.change(screen.getByPlaceholderText("Minimal 8 karakter"), {
-        target: { value: "password123" },
-      });
-      fireEvent.click(
-        screen.getByRole("button", { name: /Daftar & Buat Portal Masjid/i }),
-      );
+    it("mengarahkan tombol Aktivasi Masjid dan Lupa Kata Sandi ke TakmirDigital secara eksternal", () => {
+      // Arrange & Act
+      render(createElement(LoginView, { initialTenantIdentity: null }));
 
       // Assert
-      expect(
-        await screen.findByText(
-          "Subdomain hanya boleh huruf kecil, angka, dan tanda hubung (-)",
-        ),
-      ).toBeTruthy();
-      expect(fetchSpy).not.toHaveBeenCalled();
-      expect(pushMock).not.toHaveBeenCalled();
+      const activateLink = screen
+        .getByRole("button", { name: "Aktivasi Masjid" })
+        .closest("a");
+      expect(activateLink?.getAttribute("href")).toBe(
+        "https://takmirdigital.ltmnukotatangerang.com/register",
+      );
+      expect(activateLink?.getAttribute("target")).toBe("_blank");
+
+      const forgotLink = screen.getByRole("link", {
+        name: "Lupa kata sandi?",
+      });
+      expect(forgotLink.getAttribute("href")).toBe(
+        "https://takmirdigital.ltmnukotatangerang.com/forgot-password",
+      );
+      expect(forgotLink.getAttribute("target")).toBe("_blank");
     });
   });
 

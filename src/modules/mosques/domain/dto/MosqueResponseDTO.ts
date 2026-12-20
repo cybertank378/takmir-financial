@@ -226,3 +226,17 @@ export interface SubscriptionUpgradeResponseDTO {
   requestedAt: string;
   message: string;
 }
+
+export interface SubscriptionUpgradeItemDTO {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly mosqueName: string;
+  readonly mosqueSlug?: string | null;
+  readonly currentPlan: "FREE" | "PRO" | "ENTERPRISE";
+  readonly targetPlan: "PRO" | "ENTERPRISE";
+  readonly status: "PENDING" | "APPROVED" | "REJECTED" | (string & {});
+  readonly notes?: string | null;
+  readonly reviewReason?: string | null;
+  readonly requestedAt: string;
+  readonly reviewedAt?: string | null;
+}

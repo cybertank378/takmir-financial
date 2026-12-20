@@ -6,7 +6,13 @@ import Skeleton from "@/shared-ui/components/Skeleton";
 
 async function DashboardDonationsContent() {
   const session = await getAuthContext();
-  return <DonationSection role={session?.role as RbacRole | undefined} />;
+  return (
+    <DonationSection
+      role={session?.role as RbacRole | undefined}
+      planCode={session?.planCode}
+      subscriptionStatus={session?.subscriptionStatus}
+    />
+  );
 }
 
 export default function DashboardDonationsPage() {

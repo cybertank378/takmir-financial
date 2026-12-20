@@ -4,15 +4,18 @@ import { useCallback, useState } from "react";
 import type { PaginationMeta } from "@/core/types/ApiResponse";
 import type {
   PaginateMosquesQueryDTO,
+  ReviewSubscriptionUpgradeRequestDTO,
   SetCustomDomainRequestDTO,
   SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
+  UpdateTenantSubscriptionRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type {
   AdoptionStatsResponseDTO,
   CustomDomainSetupResponseDTO,
   MosqueResponseDTO,
+  SubscriptionUpgradeItemDTO,
   SubscriptionUpgradeResponseDTO,
   SyncMosquesResponseDTO,
 } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
@@ -196,6 +199,41 @@ export function useMosqueApi() {
     [run],
   );
 
+  const listSubscriptionUpgrades = useCallback(
+    () =>
+      run(async () => {
+        const res = await mosqueApi.get<readonly SubscriptionUpgradeItemDTO[]>(
+          "/subscription-upgrade",
+        );
+        return res.data;
+      }),
+    [run],
+  );
+
+  const reviewSubscriptionUpgrade = useCallback(
+    (requestId: string, payload: ReviewSubscriptionUpgradeRequestDTO) =>
+      run(async () => {
+        const res = await mosqueApi.post<
+          SubscriptionUpgradeItemDTO,
+          ReviewSubscriptionUpgradeRequestDTO
+        >(`/subscription-upgrade/${requestId}/review`, payload);
+        return res.data;
+      }),
+    [run],
+  );
+
+  const updateTenantSubscription = useCallback(
+    (tenantId: string, payload: UpdateTenantSubscriptionRequestDTO) =>
+      run(async () => {
+        const res = await mosqueApi.patch<
+          MosqueResponseDTO,
+          UpdateTenantSubscriptionRequestDTO
+        >(`/${tenantId}/subscription`, payload);
+        return res.data;
+      }),
+    [run],
+  );
+
   return {
     isLoading,
     error,
@@ -212,5 +250,8 @@ export function useMosqueApi() {
     removeCustomDomain,
     getAdoptionStats,
     requestSubscriptionUpgrade,
+    listSubscriptionUpgrades,
+    reviewSubscriptionUpgrade,
+    updateTenantSubscription,
   };
 }

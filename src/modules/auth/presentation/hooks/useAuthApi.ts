@@ -5,10 +5,7 @@ import type {
   ChangePasswordRequestDTO,
   DemoLoginRequestDTO,
   DemoPersonaKey,
-  ForgotPasswordRequestDTO,
   LoginRequestDTO,
-  RegisterTenantRequestDTO,
-  ResetPasswordRequestDTO,
   VerifyEmailRequestDTO,
 } from "@/modules/auth/domain/dto/AuthRequestDTO";
 import type {
@@ -53,18 +50,6 @@ export function useAuthApi() {
     [run],
   );
 
-  const register = useCallback(
-    (payload: RegisterTenantRequestDTO) =>
-      run(async () => {
-        const res = await authApi.post<
-          AuthSessionResponseDTO,
-          RegisterTenantRequestDTO
-        >("/register", payload);
-        return res.data;
-      }),
-    [run],
-  );
-
   const refreshToken = useCallback(
     () =>
       run(async () => {
@@ -101,30 +86,6 @@ export function useAuthApi() {
           AuthMessageResponseDTO,
           VerifyEmailRequestDTO
         >("/verify-email", payload);
-        return res.data;
-      }),
-    [run],
-  );
-
-  const forgotPassword = useCallback(
-    (payload: ForgotPasswordRequestDTO) =>
-      run(async () => {
-        const res = await authApi.post<
-          AuthMessageResponseDTO,
-          ForgotPasswordRequestDTO
-        >("/forgot-password", payload);
-        return res.data;
-      }),
-    [run],
-  );
-
-  const resetPassword = useCallback(
-    (payload: ResetPasswordRequestDTO) =>
-      run(async () => {
-        const res = await authApi.post<
-          AuthMessageResponseDTO,
-          ResetPasswordRequestDTO
-        >("/reset-password", payload);
         return res.data;
       }),
     [run],
@@ -182,12 +143,9 @@ export function useAuthApi() {
     isLoading,
     error,
     login,
-    register,
     refreshToken,
     logout,
     verifyEmail,
-    forgotPassword,
-    resetPassword,
     changePassword,
     getTenantContext,
     fetchDemoPersonas,

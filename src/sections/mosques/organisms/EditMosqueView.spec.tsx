@@ -11,6 +11,7 @@ const mockSetCustomDomain = vi.fn();
 const mockVerifyCustomDomain = vi.fn();
 const mockRemoveCustomDomain = vi.fn();
 const mockRequestSubscriptionUpgrade = vi.fn();
+const mockListSubscriptionUpgrades = vi.fn().mockResolvedValue([]);
 
 vi.mock("@/modules/mosques/presentation/hooks/useMosqueApi", () => ({
   useMosqueApi: () => ({
@@ -21,6 +22,7 @@ vi.mock("@/modules/mosques/presentation/hooks/useMosqueApi", () => ({
     verifyCustomDomain: mockVerifyCustomDomain,
     removeCustomDomain: mockRemoveCustomDomain,
     requestSubscriptionUpgrade: mockRequestSubscriptionUpgrade,
+    listSubscriptionUpgrades: mockListSubscriptionUpgrades,
     isLoading: false,
   }),
 }));
@@ -124,16 +126,16 @@ describe("EditMosqueView — Compact Header + 3-Tab Workspace (Triple-A)", () =>
 
     // Act — Pindah ke Tab "Domain & Paket SaaS" & buka Modal Upgrade
     fireEvent.click(screen.getByRole("tab", { name: /Domain & Paket SaaS/i }));
-    expect(screen.getByText("Paket Aktif:")).toBeTruthy();
+    expect(screen.getByText(/Paket Saat Ini:/i)).toBeTruthy();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Ajukan Upgrade Paket/i }),
+      screen.getByRole("button", { name: /Bandingkan & Upgrade Paket/i }),
     );
-    expect(screen.getByText("Bandingkan & Ajukan Upgrade Paket")).toBeTruthy();
+    expect(screen.getByText(/Pilih Paket Upgrade TakmirAmanah/i)).toBeTruthy();
 
     // Act — Kirim Pengajuan Upgrade dari Modal
     fireEvent.click(
-      screen.getByRole("button", { name: /Kirim Pengajuan Upgrade/i }),
+      screen.getByRole("button", { name: /Ajukan Upgrade ke PRO/i }),
     );
     await waitFor(() => {
       expect(mockRequestSubscriptionUpgrade).toHaveBeenCalledWith({

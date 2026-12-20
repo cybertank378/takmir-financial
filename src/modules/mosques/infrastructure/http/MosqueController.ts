@@ -6,19 +6,24 @@ import { parseQueryParams } from "@/core/utils/QueryParams";
 import { RouteParamHelper } from "@/core/utils/RouteParamHelper";
 import type { GetAdoptionStatsUseCase } from "@/modules/mosques/application/usecases/GetAdoptionStatsUseCase";
 import type { GetMosqueProfileUseCase } from "@/modules/mosques/application/usecases/GetMosqueProfileUseCase";
+import type { ListSubscriptionUpgradesUseCase } from "@/modules/mosques/application/usecases/ListSubscriptionUpgradesUseCase";
 import type { PaginateMosquesUseCase } from "@/modules/mosques/application/usecases/PaginateMosquesUseCase";
 import type { RemoveCustomDomainUseCase } from "@/modules/mosques/application/usecases/RemoveCustomDomainUseCase";
 import type { RequestSubscriptionUpgradeUseCase } from "@/modules/mosques/application/usecases/RequestSubscriptionUpgradeUseCase";
+import type { ReviewSubscriptionUpgradeUseCase } from "@/modules/mosques/application/usecases/ReviewSubscriptionUpgradeUseCase";
 import type { SetCustomDomainUseCase } from "@/modules/mosques/application/usecases/SetCustomDomainUseCase";
 import type { SyncMosquesUseCase } from "@/modules/mosques/application/usecases/SyncMosquesUseCase";
 import type { UpdateMosqueProfileUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueProfileUseCase";
 import type { UpdateMosqueStatusUseCase } from "@/modules/mosques/application/usecases/UpdateMosqueStatusUseCase";
+import type { UpdateTenantSubscriptionUseCase } from "@/modules/mosques/application/usecases/UpdateTenantSubscriptionUseCase";
 import type { VerifyCustomDomainUseCase } from "@/modules/mosques/application/usecases/VerifyCustomDomainUseCase";
 import {
   requestSubscriptionUpgradeSchema,
+  reviewSubscriptionUpgradeSchema,
   setCustomDomainSchema,
   updateMosqueProfileSchema,
   updateMosqueStatusSchema,
+  updateTenantSubscriptionSchema,
 } from "@/modules/mosques/infrastructure/validators/mosque.validator";
 import { getAuthContext } from "@/security/AuthContext";
 import { assertPlatformAccess } from "@/security/scopeGuard";
@@ -34,6 +39,9 @@ export interface MosqueUseCases {
   removeCustomDomainUseCase?: RemoveCustomDomainUseCase;
   getAdoptionStatsUseCase?: GetAdoptionStatsUseCase;
   requestSubscriptionUpgradeUseCase?: RequestSubscriptionUpgradeUseCase;
+  listSubscriptionUpgradesUseCase?: ListSubscriptionUpgradesUseCase;
+  reviewSubscriptionUpgradeUseCase?: ReviewSubscriptionUpgradeUseCase;
+  updateTenantSubscriptionUseCase?: UpdateTenantSubscriptionUseCase;
 }
 
 export class MosqueController extends BaseController {
@@ -324,6 +332,95 @@ export class MosqueController extends BaseController {
     return HttpResultHandler.fromResult(result, {
       message: "Pengajuan upgrade paket langganan berhasil dikirim",
       status: 201,
+    });
+  }
+
+  public async listSubscriptionUpgrades(_req: Request): Promise<Response> {
+    if (!this.useCases.listSubscriptionUpgradesUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan daftar upgrade langganan belum dikonfigurasi", {
+          code: "ERR_SUBSCRIPTION_UPGRADE_LIST_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const context = await getAuthContext();
+    const result = await this.useCases.listSubscriptionUpgradesUseCase.execute({
+      context,
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Daftar pengajuan upgrade paket langganan berhasil diambil",
+    });
+  }
+
+  public async reviewSubscriptionUpgrade(
+    req: Request,
+    requestId: string,
+  ): Promise<Response> {
+    if (!this.useCases.reviewSubscriptionUpgradeUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan review upgrade langganan belum dikonfigurasi", {
+          code: "ERR_SUBSCRIPTION_UPGRADE_REVIEW_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const idRes = RouteParamHelper.getUuidParam({ requestId }, "requestId");
+    if (idRes.isFailure) {
+      return HttpResultHandler.fromError(idRes.getError());
+    }
+
+    const context = await getAuthContext();
+    const parsed = await parseRequestBody(req, reviewSubscriptionUpgradeSchema);
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const result = await this.useCases.reviewSubscriptionUpgradeUseCase.execute(
+      {
+        context,
+        requestId: idRes.getValue(),
+        dto: parsed.getValue(),
+      },
+    );
+    return HttpResultHandler.fromResult(result, {
+      message: "Review pengajuan upgrade paket berhasil diproses",
+    });
+  }
+
+  public async updateTenantSubscription(
+    req: Request,
+    tenantId: string,
+  ): Promise<Response> {
+    if (!this.useCases.updateTenantSubscriptionUseCase) {
+      return HttpResultHandler.fromError(
+        new AppError("Layanan ubah paket langganan belum dikonfigurasi", {
+          code: "ERR_TENANT_SUBSCRIPTION_UNAVAILABLE",
+          statusCode: 501,
+        }),
+      );
+    }
+
+    const idRes = RouteParamHelper.getUuidParam({ id: tenantId }, "id");
+    if (idRes.isFailure) {
+      return HttpResultHandler.fromError(idRes.getError());
+    }
+
+    const context = await getAuthContext();
+    const parsed = await parseRequestBody(req, updateTenantSubscriptionSchema);
+    if (parsed.isFailure) {
+      return HttpResultHandler.fromError(parsed.getError());
+    }
+
+    const result = await this.useCases.updateTenantSubscriptionUseCase.execute({
+      context,
+      tenantId: idRes.getValue(),
+      dto: parsed.getValue(),
+    });
+    return HttpResultHandler.fromResult(result, {
+      message: "Paket langganan masjid berhasil diperbarui",
     });
   }
 }

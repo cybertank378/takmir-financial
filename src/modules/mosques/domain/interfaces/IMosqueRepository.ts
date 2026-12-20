@@ -3,11 +3,14 @@ import type { Result } from "@/core/base/Result";
 import type { AppError } from "@/core/errors/AppError";
 import type {
   PaginateMosquesQueryDTO,
+  ReviewSubscriptionUpgradeRequestDTO,
   SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
+  UpdateTenantSubscriptionRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type {
+  SubscriptionUpgradeItemDTO,
   SubscriptionUpgradeResponseDTO,
   SyncMosquesResponseDTO,
 } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
@@ -41,4 +44,18 @@ export interface IMosqueRepository {
   requestSubscriptionUpgrade?(
     dto: SubscriptionUpgradeRequestDTO,
   ): Promise<Result<SubscriptionUpgradeResponseDTO, AppError>>;
+  listMySubscriptionUpgrades?(): Promise<
+    Result<readonly SubscriptionUpgradeItemDTO[], AppError>
+  >;
+  listAdminSubscriptionUpgrades?(): Promise<
+    Result<readonly SubscriptionUpgradeItemDTO[], AppError>
+  >;
+  reviewSubscriptionUpgrade?(
+    requestId: string,
+    dto: ReviewSubscriptionUpgradeRequestDTO,
+  ): Promise<Result<SubscriptionUpgradeItemDTO, AppError>>;
+  updateTenantSubscription?(
+    tenantId: string,
+    dto: UpdateTenantSubscriptionRequestDTO,
+  ): Promise<Result<MosqueEntity, AppError>>;
 }

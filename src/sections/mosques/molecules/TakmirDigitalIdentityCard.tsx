@@ -46,7 +46,7 @@ const DEFAULT_BASE_DOMAIN =
 
 const TAKMIR_DIGITAL_PROFILE_URL = `${(
   process.env.NEXT_PUBLIC_TAKMIR_DIGITAL_URL ||
-  "https://takmirdigital.ltmnukotatangerang.com"
+    "https://takmirdigital.ltmnukotatangerang.com"
 ).replace(/\/$/, "")}/dashboard/profile`;
 
 function getVerificationTone(
@@ -123,7 +123,8 @@ export function TakmirDigitalIdentityCard({
       mosque.publicationStatus,
     );
   const qrEligible =
-    mosque.qrEligible ?? isMosqueQrEligible(mosque.verificationStatus, ltmnuCode);
+    mosque.qrEligible ??
+    isMosqueQrEligible(mosque.verificationStatus, ltmnuCode);
   const publicProfileUrl = buildTakmirDigitalPublicProfileUrl(
     ltmnuCode,
     mosque.publicProfileUrl,
@@ -190,15 +191,15 @@ export function TakmirDigitalIdentityCard({
       mosque={
         qrEligible
           ? {
-            name: mosque.mosqueName || mosque.name,
-            mosqueType: mosque.mosqueType,
-            ltmnuCode,
-            districtName: mosque.districtName,
-            subDistrictName: mosque.subDistrictName,
-            verifiedAt: mosque.verifiedAt,
-            ltmnuTier,
-            publicProfileUrl,
-          }
+              name: mosque.mosqueName || mosque.name,
+              mosqueType: mosque.mosqueType,
+              ltmnuCode,
+              districtName: mosque.districtName,
+              subDistrictName: mosque.subDistrictName,
+              verifiedAt: mosque.verifiedAt,
+              ltmnuTier,
+              publicProfileUrl,
+            }
           : null
       }
     />
@@ -221,7 +222,9 @@ export function TakmirDigitalIdentityCard({
                     {mosque.mosqueName || mosque.name}
                   </h2>
                   <Badge
-                    color={mosque.mosqueType === "MUSHOLLA" ? "info" : "success"}
+                    color={
+                      mosque.mosqueType === "MUSHOLLA" ? "info" : "success"
+                    }
                     variant="soft"
                   >
                     {mosque.mosqueType}

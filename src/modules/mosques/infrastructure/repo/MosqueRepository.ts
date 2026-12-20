@@ -18,14 +18,17 @@ import { isPlatformAdminRole } from "@/libs/enums";
 import { getRequestContext } from "@/libs/requestContext";
 import type {
   PaginateMosquesQueryDTO,
+  ReviewSubscriptionUpgradeRequestDTO,
   SubscriptionUpgradeRequestDTO,
   UpdateMosqueProfileRequestDTO,
   UpdateMosqueStatusRequestDTO,
+  UpdateTenantSubscriptionRequestDTO,
 } from "@/modules/mosques/domain/dto/MosqueRequestDTO";
 import type {
   BackendMosquePayload,
   BackendPaginatedMosquesData,
   BackendSyncMosquesPayload,
+  SubscriptionUpgradeItemDTO,
   SubscriptionUpgradeResponseDTO,
   SyncMosquesResponseDTO,
 } from "@/modules/mosques/domain/dto/MosqueResponseDTO";
@@ -472,5 +475,159 @@ export class MosqueRepository implements IMosqueRepository {
         data?.message ??
         `Permintaan upgrade ke paket ${dto.targetPlan} berhasil dikirim.`,
     });
+  }
+
+  private mapUpgradeItem(raw: {
+    id?: string;
+    request_id?: string;
+    tenant_id?: string;
+    tenantId?: string;
+    mosque_name?: string;
+    mosqueName?: string;
+    mosque_slug?: string | null;
+    mosqueSlug?: string | null;
+    current_plan?: string;
+    currentPlan?: string;
+    target_plan?: string;
+    targetPlan?: string;
+    status?: string;
+    notes?: string | null;
+    review_reason?: string | null;
+    reviewReason?: string | null;
+    requested_at?: string;
+    requestedAt?: string;
+    reviewed_at?: string | null;
+    reviewedAt?: string | null;
+  }): SubscriptionUpgradeItemDTO {
+    const rawCurrent = (
+      raw.currentPlan ??
+      raw.current_plan ??
+      "FREE"
+    ).toUpperCase();
+    const currentPlan: "FREE" | "PRO" | "ENTERPRISE" = rawCurrent.includes(
+      "ENTERPRISE",
+    )
+      ? "ENTERPRISE"
+      : rawCurrent.includes("PRO")
+        ? "PRO"
+        : "FREE";
+    const rawTarget = (
+      raw.targetPlan ??
+      raw.target_plan ??
+      "PRO"
+    ).toUpperCase();
+    const targetPlan: "PRO" | "ENTERPRISE" = rawTarget.includes("ENTERPRISE")
+      ? "ENTERPRISE"
+      : "PRO";
+
+    return {
+      id: raw.id ?? raw.request_id ?? "",
+      tenantId: raw.tenantId ?? raw.tenant_id ?? "",
+      mosqueName: raw.mosqueName ?? raw.mosque_name ?? "Masjid",
+      mosqueSlug: raw.mosqueSlug ?? raw.mosque_slug ?? null,
+      currentPlan,
+      targetPlan,
+      status: raw.status ?? "PENDING",
+      notes: raw.notes ?? null,
+      reviewReason: raw.reviewReason ?? raw.review_reason ?? null,
+      requestedAt:
+        raw.requestedAt ?? raw.requested_at ?? new Date().toISOString(),
+      reviewedAt: raw.reviewedAt ?? raw.reviewed_at ?? null,
+    };
+  }
+
+  public async listMySubscriptionUpgrades(): Promise<
+    Result<readonly SubscriptionUpgradeItemDTO[], AppError>
+  > {
+    const res = await this.requestGateway<
+      | {
+          items?: Array<Parameters<MosqueRepository["mapUpgradeItem"]>[0]>;
+        }
+      | Array<Parameters<MosqueRepository["mapUpgradeItem"]>[0]>
+    >(CONSTANTS_API.TENANTS.MY_SUBSCRIPTION_UPGRADES, { method: "GET" });
+    if (res.isFailure) {
+      if (res.getError().statusCode === 404) {
+        return Result.ok([]);
+      }
+      return Result.fail(res.getError());
+    }
+    const rawData = res.getValue().data;
+    const rows = Array.isArray(rawData) ? rawData : (rawData?.items ?? []);
+    return Result.ok(rows.map((item) => this.mapUpgradeItem(item)));
+  }
+
+  public async listAdminSubscriptionUpgrades(): Promise<
+    Result<readonly SubscriptionUpgradeItemDTO[], AppError>
+  > {
+    const res = await this.requestGateway<
+      | {
+          items?: Array<Parameters<MosqueRepository["mapUpgradeItem"]>[0]>;
+        }
+      | Array<Parameters<MosqueRepository["mapUpgradeItem"]>[0]>
+    >(CONSTANTS_API.TENANTS.ADMIN_SUBSCRIPTION_UPGRADES, { method: "GET" });
+    if (res.isFailure) {
+      if (res.getError().statusCode === 404) {
+        return Result.ok([]);
+      }
+      return Result.fail(res.getError());
+    }
+    const rawData = res.getValue().data;
+    const rows = Array.isArray(rawData) ? rawData : (rawData?.items ?? []);
+    return Result.ok(rows.map((item) => this.mapUpgradeItem(item)));
+  }
+
+  public async reviewSubscriptionUpgrade(
+    requestId: string,
+    dto: ReviewSubscriptionUpgradeRequestDTO,
+  ): Promise<Result<SubscriptionUpgradeItemDTO, AppError>> {
+    const res = await this.requestGateway<
+      Parameters<MosqueRepository["mapUpgradeItem"]>[0]
+    >(CONSTANTS_API.TENANTS.REVIEW_SUBSCRIPTION_UPGRADE(requestId), {
+      method: "POST",
+      body: JSON.stringify({
+        action: dto.action,
+        ...(dto.reason ? { reason: dto.reason } : {}),
+      }),
+    });
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    return Result.ok(
+      this.mapUpgradeItem(
+        res.getValue().data ?? {
+          id: requestId,
+          status: dto.action === "APPROVE" ? "APPROVED" : "REJECTED",
+        },
+      ),
+    );
+  }
+
+  public async updateTenantSubscription(
+    tenantId: string,
+    dto: UpdateTenantSubscriptionRequestDTO,
+  ): Promise<Result<MosqueEntity, AppError>> {
+    const res = await this.requestGateway<BackendMosquePayload>(
+      CONSTANTS_API.TENANTS.SUBSCRIPTION_BY_ID(tenantId),
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          plan_code: dto.planCode,
+          subscription_status: dto.subscriptionStatus,
+        }),
+      },
+    );
+    if (res.isFailure) {
+      return Result.fail(res.getError());
+    }
+    const payload = res.getValue().data;
+    if (!payload) {
+      return Result.fail(
+        new ApiError("Data masjid tidak ditemukan", {
+          code: "ERR_MOSQUE_NOT_FOUND",
+          statusCode: 404,
+        }),
+      );
+    }
+    return MosqueMapper.toDomain(payload);
   }
 }

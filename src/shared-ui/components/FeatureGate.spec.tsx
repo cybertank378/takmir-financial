@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   FeatureGate,
   hasFeatureAccess,
+  isSubscriptionEntitled,
+  SAAS_MEMBER_QUOTA,
 } from "@/shared-ui/components/FeatureGate";
 import { TrialBanner } from "@/shared-ui/components/TrialBanner";
 
@@ -15,6 +17,58 @@ describe("FeatureGate & TrialBanner (Triple-A)", () => {
     expect(hasFeatureAccess("unlimited_users", "ENTERPRISE", "ACTIVE")).toBe(
       true,
     );
+
+    // Arrange & Act & Assert — Matriks 3 Paket x 4 Status x 4+ Fitur
+    const proFeatures = [
+      "custom_domain",
+      "bank_reconciliation",
+      "recurring_pledges",
+    ] as const;
+
+    for (const feature of proFeatures) {
+      expect(hasFeatureAccess(feature, "FREE", "ACTIVE")).toBe(false);
+      expect(hasFeatureAccess(feature, "PRO", "ACTIVE")).toBe(true);
+      expect(hasFeatureAccess(feature, "PRO", "TRIAL")).toBe(true);
+      expect(hasFeatureAccess(feature, "PRO", "PAST_DUE")).toBe(false);
+      expect(hasFeatureAccess(feature, "PRO", "CANCELED")).toBe(false);
+      expect(hasFeatureAccess(feature, "ENTERPRISE", "ACTIVE")).toBe(true);
+      expect(hasFeatureAccess(feature, "ENTERPRISE", "TRIAL")).toBe(true);
+      expect(hasFeatureAccess(feature, "ENTERPRISE", "PAST_DUE")).toBe(false);
+      expect(hasFeatureAccess(feature, "ENTERPRISE", "CANCELED")).toBe(false);
+    }
+
+    expect(hasFeatureAccess("unlimited_users", "FREE", "ACTIVE")).toBe(false);
+    expect(hasFeatureAccess("unlimited_users", "PRO", "ACTIVE")).toBe(false);
+    expect(hasFeatureAccess("unlimited_users", "ENTERPRISE", "ACTIVE")).toBe(
+      true,
+    );
+    expect(hasFeatureAccess("unlimited_users", "ENTERPRISE", "TRIAL")).toBe(
+      true,
+    );
+    expect(hasFeatureAccess("unlimited_users", "ENTERPRISE", "PAST_DUE")).toBe(
+      false,
+    );
+    expect(hasFeatureAccess("unlimited_users", "ENTERPRISE", "CANCELED")).toBe(
+      false,
+    );
+
+    expect(hasFeatureAccess("annual_donor_summary", "PRO", "ACTIVE")).toBe(
+      false,
+    );
+    expect(
+      hasFeatureAccess("annual_donor_summary", "ENTERPRISE", "ACTIVE"),
+    ).toBe(true);
+
+    // FREE tetap entitled meski status kosong/default; berbayar wajib ACTIVE/TRIAL
+    expect(isSubscriptionEntitled(null, "FREE")).toBe(true);
+    expect(isSubscriptionEntitled("", "FREE")).toBe(true);
+    expect(isSubscriptionEntitled("PAST_DUE", "FREE")).toBe(false);
+    expect(isSubscriptionEntitled("CANCELED", "PRO")).toBe(false);
+    expect(SAAS_MEMBER_QUOTA).toEqual({
+      FREE: 3,
+      PRO: 15,
+      ENTERPRISE: null,
+    });
 
     // Arrange & Act & Assert — Negatif
     expect(hasFeatureAccess("custom_domain", "FREE", "ACTIVE")).toBe(false);

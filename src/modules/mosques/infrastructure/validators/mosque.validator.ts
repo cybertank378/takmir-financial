@@ -20,6 +20,22 @@ export const requestSubscriptionUpgradeSchema = z.object({
   notes: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
 });
 
+export const reviewSubscriptionUpgradeSchema = z.object({
+  action: z.enum(["APPROVE", "REJECT"], {
+    error: "Aksi review harus APPROVE atau REJECT",
+  }),
+  reason: z.string().trim().max(300, "Alasan maksimal 300 karakter").optional(),
+});
+
+export const updateTenantSubscriptionSchema = z.object({
+  planCode: z.enum(["FREE", "PRO", "ENTERPRISE"], {
+    error: "Paket harus FREE, PRO, atau ENTERPRISE",
+  }),
+  subscriptionStatus: z.enum(["ACTIVE", "TRIAL", "PAST_DUE", "CANCELED"], {
+    error: "Status langganan harus ACTIVE, TRIAL, PAST_DUE, atau CANCELED",
+  }),
+});
+
 export const updateMosqueProfileSchema = z.object({
   name: z
     .string()
