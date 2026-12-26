@@ -153,8 +153,8 @@ describe("Libs Utilities (Triple-A)", () => {
     expect(getIpAddress(new Headers())).toBe("unknown");
   });
 
-  it("renders AppToastProvider and exercises prisma singleton & PrismaTransaction", async () => {
-    // Arrange
+  it("renders AppToastProvider cleanly", () => {
+    // Arrange & Act
     render(
       createElement(
         AppToastProvider,
@@ -162,32 +162,8 @@ describe("Libs Utilities (Triple-A)", () => {
         createElement("div", null, "Toast Child"),
       ),
     );
-    expect(screen.getByText("Toast Child")).toBeTruthy();
-
-    // Act: exercise prisma & PrismaTransaction with mocked $transaction
-    const { prisma } = await import("./prisma");
-    const { PrismaTransaction } = await import("./PrismaTransaction");
-    const txMock = vi
-      .spyOn(prisma, "$transaction")
-      .mockImplementation(async (cb: unknown) =>
-        (cb as (tx: unknown) => Promise<unknown>)({ mockTx: true }),
-      );
-
-    const prismaTx = new PrismaTransaction();
-    const txResult = await prismaTx.run(async (tx) => tx);
 
     // Assert
-    expect(txMock).toHaveBeenCalledTimes(1);
-    expect(txResult).toEqual({ mockTx: true });
-
-    // Production prisma client branch
-    vi.resetModules();
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv(
-      "DATABASE_URL",
-      "postgresql://postgres:postgres@localhost:5432/prod_test",
-    );
-    const prodMod = await import("./prisma");
-    expect(prodMod.prisma).toBeDefined();
+    expect(screen.getByText("Toast Child")).toBeTruthy();
   });
 });

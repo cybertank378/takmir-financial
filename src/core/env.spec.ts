@@ -12,7 +12,6 @@ describe("env (Triple-A)", () => {
     // Arrange
     vi.resetModules();
     vi.stubEnv("NODE_ENV", "test");
-    vi.stubEnv("DATABASE_URL", "");
 
     // Act
     const { env } = await import("./env");
@@ -21,18 +20,17 @@ describe("env (Triple-A)", () => {
     expect(env.BACKEND_API_URL).toBe("http://127.0.0.1:2000");
     expect(env.NEXT_PUBLIC_BASE_DOMAIN).toBe("ltmnukotatangerang.com");
     expect(env.TAKMIR_SESSION_COOKIE_NAME).toBe("takmir_session");
-    expect(env.DATABASE_URL).toContain("takmir_bff_test");
   });
 
-  it("throws descriptive error when DATABASE_URL is missing outside test mode", async () => {
+  it("throws descriptive error when BACKEND_API_URL is invalid", async () => {
     // Arrange
     vi.resetModules();
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("BACKEND_API_URL", "not-a-valid-url");
 
     // Act & Assert
     await expect(import("./env")).rejects.toThrow(
-      /Invalid environment variables: DATABASE_URL/,
+      /Invalid environment variables: BACKEND_API_URL/,
     );
   });
 });

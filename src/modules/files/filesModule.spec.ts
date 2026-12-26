@@ -13,6 +13,7 @@ import { FileDocumentEntity } from "@/modules/files/domain/entities/FileDocument
 import type { IFileRepository } from "@/modules/files/domain/interfaces/IFileRepository";
 import { FileAuthorizationPolicy } from "@/modules/files/domain/policies/FileAuthorizationPolicy";
 import { FileController } from "@/modules/files/infrastructure/http/FileController";
+import { StatelessFileRepository } from "@/modules/files/infrastructure/repo/StatelessFileRepository";
 
 const { requireAuthContextMock } = vi.hoisted(() => ({
   requireAuthContextMock: vi.fn(),
@@ -59,6 +60,30 @@ describe("Files Module (Unit Tests — Triple-A)", () => {
 
   describe("FileAuthorizationPolicy", () => {
     const policy = new FileAuthorizationPolicy();
+
+    it("returns null when documentId is invalid in StatelessFileRepository and creates/finds doc_v1 token", async () => {
+      // Arrange
+      const repo = new StatelessFileRepository();
+
+      // Act
+      const created = await repo.create({
+        id: "raw-id",
+        tenantId: "t-1",
+        originalName: "kwitansi.pdf",
+        storagePath: "t-1/receipts/doc.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 256,
+        uploadedBy: "u-1",
+      });
+      const found = await repo.findById(created.id);
+      const missing = await repo.findById("non-existent-id");
+
+      // Assert
+      expect(created.id.startsWith("doc_v1.")).toBe(true);
+      expect(found?.tenantId).toBe("t-1");
+      expect(found?.storagePath).toBe("t-1/receipts/doc.pdf");
+      expect(missing).toBeNull();
+    });
 
     it("allows OWNER and TREASURER to upload and read own tenant files (positive)", () => {
       // Arrange

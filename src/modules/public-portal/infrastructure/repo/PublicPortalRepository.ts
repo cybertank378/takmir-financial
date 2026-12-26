@@ -8,7 +8,6 @@ import { ApiError } from "@/core/errors/ApiError";
 import type { AppError } from "@/core/errors/AppError";
 import { CONSTANTS_API } from "@/libs/constants/api";
 import { REQUEST_ID_HEADER, TENANT_SLUG_HEADER } from "@/libs/constants/app";
-import { prisma } from "@/libs/prisma";
 import { getRequestContext } from "@/libs/requestContext";
 import type {
   PaginatePublicDirectoryQueryDTO,
@@ -158,7 +157,6 @@ export class PublicPortalRepository implements IPublicPortalRepository {
   ): Promise<Result<PaginatedResultDTO<PublicMosqueDirectoryDTO>, AppError>> {
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(100, Math.max(1, query.limit ?? 12));
-    const skip = (page - 1) * limit;
 
     try {
       const ctx = getRequestContext();
@@ -183,89 +181,58 @@ export class PublicPortalRepository implements IPublicPortalRepository {
         },
       );
 
-      if (response.ok) {
-        const envelope = (await response.json()) as GatewayEnvelope<{
-          items?: Array<
-            Parameters<typeof PublicPortalMapper.toDirectoryDTO>[0]
-          >;
-          total?: number;
-          page?: number;
-          limit?: number;
-        }>;
-        const payload = envelope?.data;
-        if (payload && Array.isArray(payload.items)) {
-          return Result.ok({
-            items: payload.items.map((item) =>
-              PublicPortalMapper.toDirectoryDTO(item),
-            ),
-            pagination: createPaginationMeta(
-              payload.page ?? page,
-              payload.limit ?? limit,
-              payload.total ?? payload.items.length,
-            ),
-          });
+      const rawText = await response.text();
+      let envelope: GatewayEnvelope<{
+        items?: Array<Parameters<typeof PublicPortalMapper.toDirectoryDTO>[0]>;
+        total?: number;
+        page?: number;
+        limit?: number;
+      }> | null = null;
+      if (rawText) {
+        try {
+          envelope = JSON.parse(rawText) as GatewayEnvelope<{
+            items?: Array<
+              Parameters<typeof PublicPortalMapper.toDirectoryDTO>[0]
+            >;
+            total?: number;
+            page?: number;
+            limit?: number;
+          }>;
+        } catch {
+          envelope = null;
         }
       }
-    } catch {
-      // Fallback ke cache direktori lokal Prisma bila API Gateway tidak terjangkau
-    }
 
-    const where = {
-      isPublic: true,
-      deletedAt: null,
-      ...(query.regionCode ? { regionCode: query.regionCode } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              {
-                name: {
-                  contains: query.search,
-                  mode: "insensitive" as const,
-                },
-              },
-              {
-                slug: {
-                  contains: query.search,
-                  mode: "insensitive" as const,
-                },
-              },
-              {
-                address: {
-                  contains: query.search,
-                  mode: "insensitive" as const,
-                },
-              },
-            ],
-          }
-        : {}),
-    };
+      if (!response.ok) {
+        return Result.fail(
+          new ApiError(
+            envelope?.message ||
+              response.statusText ||
+              "Gagal memuat direktori masjid publik",
+            {
+              code: envelope?.error?.code ?? "ERR_PUBLIC_DIRECTORY_FAILED",
+              statusCode: response.status,
+              details: envelope?.error?.details,
+            },
+          ),
+        );
+      }
 
-    try {
-      const [rows, total] = await Promise.all([
-        prisma.mosqueDirectory.findMany({
-          where,
-          orderBy: { name: "asc" },
-          skip,
-          take: limit,
-          select: {
-            slug: true,
-            name: true,
-            address: true,
-            regionCode: true,
-          },
-        }),
-        prisma.mosqueDirectory.count({ where }),
-      ]);
-
+      const payload = envelope?.data;
+      const items = Array.isArray(payload?.items) ? payload.items : [];
       return Result.ok({
-        items: rows.map(PublicPortalMapper.toDirectoryDTO),
-        pagination: createPaginationMeta(page, limit, total),
+        items: items.map((item) => PublicPortalMapper.toDirectoryDTO(item)),
+        pagination: createPaginationMeta(
+          payload?.page ?? page,
+          payload?.limit ?? limit,
+          payload?.total ?? items.length,
+        ),
       });
     } catch (error) {
       return Result.fail(
         new ApiError("Gagal memuat direktori masjid publik", {
           code: "ERR_PUBLIC_DIRECTORY_FAILED",
-          statusCode: 500,
+          statusCode: 502,
           cause: error,
         }),
       );

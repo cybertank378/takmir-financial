@@ -19,8 +19,6 @@ const envSchema = z.object({
     .optional()
     .default("false"),
   TAKMIR_SESSION_COOKIE_NAME: z.string().min(1).default("takmir_session"),
-  DATABASE_URL: z.string().min(1),
-  DIRECT_URL: z.string().min(1).optional(),
   STORAGE_DRIVER: z.enum(["local", "r2"]).optional(),
   STORAGE_ROOT: z.string().min(1).optional(),
   R2_ACCOUNT_ID: z.string().min(1).optional(),
@@ -48,12 +46,6 @@ function loadEnv(): Env {
       process.env.NEXT_PUBLIC_DEMO_MODE_ENABLED,
     ),
     TAKMIR_SESSION_COOKIE_NAME: trimEnv(process.env.TAKMIR_SESSION_COOKIE_NAME),
-    DATABASE_URL:
-      trimEnv(process.env.DATABASE_URL) ||
-      (process.env.NODE_ENV === "test"
-        ? "postgresql://postgres:postgres@localhost:5432/takmir_bff_test?schema=public"
-        : undefined),
-    DIRECT_URL: trimEnv(process.env.DIRECT_URL),
     STORAGE_DRIVER: trimEnv(process.env.STORAGE_DRIVER),
     STORAGE_ROOT: trimEnv(process.env.STORAGE_ROOT),
     R2_ACCOUNT_ID: trimEnv(process.env.R2_ACCOUNT_ID),

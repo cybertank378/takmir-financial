@@ -14,20 +14,6 @@ import { NextPrayerCalculator } from "@/modules/public-portal/domain/services/Ne
 import { PublicPortalController } from "@/modules/public-portal/infrastructure/http/PublicPortalController";
 import { PublicPortalRepository } from "@/modules/public-portal/infrastructure/repo/PublicPortalRepository";
 
-const { findManyMock, countMock } = vi.hoisted(() => ({
-  findManyMock: vi.fn(),
-  countMock: vi.fn(),
-}));
-
-vi.mock("@/libs/prisma", () => ({
-  prisma: {
-    mosqueDirectory: {
-      findMany: findManyMock,
-      count: countMock,
-    },
-  },
-}));
-
 function makePublicDashboard() {
   return PublicPortalMapper.toDashboardDTO("al-ikhlas", {
     mosque_name: "Masjid Al-Ikhlas",
@@ -171,17 +157,27 @@ describe("Public Portal Module (Unit Tests — Triple-A)", () => {
           { status: 200 },
         ),
       )
-      .mockRejectedValueOnce(new Error("ECONNREFUSED"));
-
-    findManyMock.mockResolvedValueOnce([
-      {
-        slug: "al-ikhlas",
-        name: "Masjid Al-Ikhlas",
-        address: "Cipondoh",
-        regionCode: "36.71.05",
-      },
-    ]);
-    countMock.mockResolvedValueOnce(1);
+      .mockRejectedValueOnce(new Error("ECONNREFUSED"))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              items: [
+                {
+                  slug: "al-ikhlas",
+                  name: "Masjid Al-Ikhlas",
+                  address: "Cipondoh",
+                  region_code: "36.71.05",
+                },
+              ],
+              total: 1,
+              page: 1,
+              limit: 12,
+            },
+          }),
+          { status: 200 },
+        ),
+      );
 
     const repo = new PublicPortalRepository("http://127.0.0.1:2000");
     const controller = new PublicPortalController({
