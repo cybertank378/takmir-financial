@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/libs/prisma";
 import { serverLog } from "@/libs/serverLog";
 import {
   getAuthContext,
@@ -154,14 +153,9 @@ describe("Security Kernel Suite (Triple-A)", () => {
     ).toBe("t1");
   });
 
-  it("logs security audits and handles DB persistence success and failure gracefully", async () => {
+  it("logs security audits via structured serverLog without local DB dependency", async () => {
     // Arrange
     const infoSpy = vi.spyOn(serverLog, "info").mockImplementation(() => {});
-    const warnSpy = vi.spyOn(serverLog, "warn").mockImplementation(() => {});
-    const createSpy = vi
-      .spyOn(prisma.bffAuditLog, "create")
-      .mockResolvedValueOnce({} as never)
-      .mockRejectedValueOnce(new Error("DB offline"));
 
     // Act
     await logSecurityAudit({ action: "LOGIN", resource: "auth" });
@@ -171,18 +165,10 @@ describe("Security Kernel Suite (Triple-A)", () => {
       tenantId: "t1",
       actorId: "u1",
       metadata: { amount: 500000 },
-      persist: true,
-    });
-    await logSecurityAudit({
-      action: "REVERSE",
-      resource: "journal",
-      persist: true,
     });
 
     // Assert
-    expect(infoSpy).toHaveBeenCalledTimes(3);
-    expect(createSpy).toHaveBeenCalledTimes(2);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(infoSpy).toHaveBeenCalledTimes(2);
   });
 
   it("filters sidebar menu dynamically by role and hasMosque flag", () => {

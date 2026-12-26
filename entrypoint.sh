@@ -10,13 +10,6 @@ case "${BACKEND_API_URL:-}" in
     ;;
 esac
 
-if [ -n "${DATABASE_URL:-}" ]; then
-  export DATABASE_URL="$(printf '%s' "$DATABASE_URL" | sed -E 's/(127\.0\.0\.1|localhost):6432/saas-pgbouncer:5432/g')"
-fi
-if [ -n "${DIRECT_URL:-}" ]; then
-  export DIRECT_URL="$(printf '%s' "$DIRECT_URL" | sed -E 's/(127\.0\.0\.1|localhost):6432/saas-pgbouncer:5432/g')"
-fi
-
 # Generate /app/.env otomatis setiap startup dari parameter environment Docker Compose
 node -e '
 const fs = require("node:fs");
@@ -24,8 +17,6 @@ const allowList = [
   "NODE_ENV",
   "PORT",
   "HOSTNAME",
-  "DATABASE_URL",
-  "DIRECT_URL",
   "BACKEND_API_URL",
   "TAKMIR_SESSION_COOKIE_NAME",
   "NEXT_PUBLIC_",

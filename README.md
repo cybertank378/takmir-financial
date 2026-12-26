@@ -10,8 +10,7 @@ Aplikasi Web & Portal Transparansi Keuangan Masjid/Musholla Multi-Tenant yang di
 | Framework | Next.js 16+ (App Router, `src/proxy.ts`), React 19, TypeScript Strict |
 | Arsitektur | Hexagonal Architecture (Ports & Adapters), DDD, Atomic Design (`src/sections/`) |
 | Design System | Tailwind CSS + Internal UI Primitives (`src/shared-ui/components/*.tsx`) |
-| BFF / Master Data ORM | Prisma ORM (`prisma/schema.prisma`) + PostgreSQL |
-| Core Backend | Golang Microservices via API Gateway (`http://127.0.0.1:2000`) |
+| Core Backend | Golang Microservices via API Gateway (`http://127.0.0.1:2000` — Single Source of Truth) |
 | Validasi & Schema | Zod (`handleZodError.ts`) |
 | Linter & Formatter | Biome (`biome.json`) |
 | Testing | Vitest (`vitest.config.ts`) & Testing Library |
@@ -32,8 +31,7 @@ Aplikasi Web & Portal Transparansi Keuangan Masjid/Musholla Multi-Tenant yang di
 
 ### Prasyarat
 - Node.js `>= 24 LTS` (tidak menggunakan Node 20 karena CVE kritis; Dockerfile & Docker Compose dikunci ke `NODE_VERSION=24`)
-- PostgreSQL 16 (`saas-postgres` / `saas-pgbouncer` di `127.0.0.1:6432`)
-- Backend Golang Microservices (`masjid-financial`) aktif dengan API Gateway berjalan di **`http://127.0.0.1:2000`**
+- Backend Golang Microservices (`takmir-fund`) aktif dengan API Gateway berjalan di **`http://127.0.0.1:2000`**
 
 ### Langkah Setup
 ```bash
@@ -49,12 +47,7 @@ cp .env.example .env
 # NEXT_PUBLIC_DEMO_MODE_ENABLED=false
 # TAKMIR_SESSION_COOKIE_NAME=takmir_session
 
-# 3. Generate Prisma client, jalankan migrasi & seed master data
-npx prisma generate
-npx prisma migrate dev
-npx prisma db seed
-
-# 4. Jalankan server pengembangan
+# 3. Jalankan server pengembangan
 npm run dev
 ```
 
@@ -111,7 +104,7 @@ pm2 startup
 ## 6. Operasional Docker Compose & Traefik (`docker-compose.yml`)
 > Panduan lengkap arsitektur produksi, alokasi port, multi-tenant Traefik, dan setup DNS CNAME / On-Demand SSL untuk Custom Domain Masjid tersedia di **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
 
-Container `takmir-financial-app` dibekali **PM2 (`ecosystem.config.js`)**, **OpenSSH & Tailscale SSH**, serta **`nano`**, dan terhubung ke external networks `saas-network` (Traefik + `api-gateway:2000`) dan `saas-db-network` (`saas-pgbouncer:5432`).
+Container `takmir-financial-app` dibekali **PM2 (`ecosystem.config.js`)**, **OpenSSH & Tailscale SSH**, serta **`nano`**, dan terhubung ke external network `saas-network` (Traefik + `api-gateway:2000`).
 
 Routing Traefik mendukung **2 mode domain sekaligus**:
 1. **Domain Utama & Wildcard Subdomain (`priority=10`):** `HostRegexp('^([a-z0-9-]+\\.)?ltmnukotatangerang\\.com$')` (berada di bawah prioritas router spesifik `takmirdigital.` dan `api.`).
