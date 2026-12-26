@@ -12,20 +12,17 @@ Aplikasi **TakmirAmanah** berjalan sebagai **Next.js 16 Standalone Server** di a
 | Komponen | Host / Container | Port | Keterangan |
 | :--- | :--- | :--- | :--- |
 | **TakmirAmanah Frontend & BFF** | `takmir-financial-app` | **`2011`** | Melanjutkan rentang port `takmir-fund` (`2000–2010`) agar tidak bentrok dengan Prometheus (`2008`), Jaeger (`2009`), NATS Monitor (`2010`), maupun `takmir-digital-app` (`4000`). |
-| **API Gateway (`takmir-fund`)** | `api-gateway` | `2000` | Backend Golang Microservices (Auth, Tenant, Ledger, Donation, Reporting, Audit). |
-| **PostgreSQL / PgBouncer** | `saas-pgbouncer` (`saas-postgres`) | `5432` | Koneksi database BFF & Master Data Prisma (`6432` di host, `5432` di dalam Docker network). |
+| **API Gateway (`takmir-fund`)** | `api-gateway` | `2000` | Backend Golang Microservices (Single Source of Truth: Auth, Tenant, Ledger, Donation, Reporting, Audit). |
 
-### Docker External Networks
-Container `takmir-financial-app` terhubung ke **2 external network** yang harus sudah ada sebelum deployment:
+### Docker External Network
+Container `takmir-financial-app` bersifat **stateless** (single source of truth dari Golang `api-gateway:2000`) dan hanya terhubung ke **1 external network**:
 1. **`saas-network`**: Menghubungkan reverse proxy (**Traefik** / **Cloudflared** / **Caddy**) ke `takmir-financial-app:2011`, serta jalur komunikasi BFF Next.js menuju `http://api-gateway:2000`.
-2. **`saas-db-network`**: Menghubungkan BFF Prisma ORM ke `saas-pgbouncer:5432` (`saas-postgres`).
 
 ### Perilaku Otomatis `entrypoint.sh`
 Setiap kali container `takmir-financial-app` dijalankan, `entrypoint.sh` mengeksekusi langkah-langkah berikut secara otomatis:
 1. **Auto-Rewrite URL Internal Docker:**
    - Jika `BACKEND_API_URL` bernilai kosong atau masih merujuk ke `127.0.0.1:2000` / `localhost:2000`, otomatis diubah menjadi `http://api-gateway:2000`.
-   - Jika `DATABASE_URL` atau `DIRECT_URL` masih merujuk ke `127.0.0.1:6432` / `localhost:6432`, otomatis diubah menjadi `saas-pgbouncer:5432`.
-2. **Auto-Generate `/app/.env`:** Menulis file `/app/.env` (izin `0600`) dari variabel environment Docker Compose (`NODE_ENV`, `PORT`, `HOSTNAME`, `DATABASE_URL`, `DIRECT_URL`, `BACKEND_API_URL`, `TAKMIR_SESSION_COOKIE_NAME`, `NEXT_PUBLIC_*`, `R2_*`, `TS_*`).
+2. **Auto-Generate `/app/.env`:** Menulis file `/app/.env` (izin `0600`) dari variabel environment Docker Compose (`NODE_ENV`, `PORT`, `HOSTNAME`, `BACKEND_API_URL`, `TAKMIR_SESSION_COOKIE_NAME`, `NEXT_PUBLIC_*`, `R2_*`, `TS_*`).
 3. **Daemon Opsional (Fail-Safe):**
    - Menjalankan OpenSSH daemon (`/usr/sbin/sshd`) bila tersedia untuk akses administratif container (tersedia pula utilitas `nano`, `curl`, `wget`, `bash`).
    - Menjalankan `tailscaled` di background; bila `TS_AUTHKEY` diset, otomatis bergabung ke jaringan Tailscale dengan hostname `${TS_HOSTNAME:-takmir-financial}` dan mengaktifkan Tailscale SSH.
@@ -53,9 +50,7 @@ Variabel berikut dibaca saat server berjalan (dapat diubah tanpa rebuild image u
 | Variabel | Contoh Nilai Produksi | Fungsi |
 | :--- | :--- | :--- |
 | `FRONTEND_PORT` | `2011` | Port binding host (`127.0.0.1:2011:2011`). |
-| `BACKEND_API_URL` / `DOCKER_BACKEND_API_URL` | `http://api-gateway:2000` | Alamat internal API Gateway `takmir-fund`. |
-| `DATABASE_URL` | `postgresql://user:pass@saas-pgbouncer:5432/takmir_bff` | Connection string Prisma (melalui PgBouncer). |
-| `DIRECT_URL` | `postgresql://user:pass@saas-postgres:5432/takmir_bff` | Koneksi langsung PostgreSQL untuk `prisma migrate`. |
+| `BACKEND_API_URL` / `DOCKER_BACKEND_API_URL` | `http://api-gateway:2000` | Alamat internal API Gateway `takmir-fund` (single source of truth). |
 | `TAKMIR_SESSION_COOKIE_NAME` | `takmir_session` | Nama cookie HttpOnly sesi JWT autentikasi. |
 | `STORAGE_DRIVER` | `r2` | Driver penyimpanan bukti transaksi (`r2` untuk Cloudflare R2, `local` untuk dev). |
 | `R2_ACCOUNT_ID`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PREFIX` | Sesuai kredensial Cloudflare R2 | Kredensial S3-compatible Cloudflare R2 untuk `/api/files/*`. |
@@ -67,25 +62,16 @@ Variabel berikut dibaca saat server berjalan (dapat diubah tanpa rebuild image u
 
 ## 3. Deployment via Docker Compose (Rekomendasi Utama)
 
-### Langkah 1 — Verifikasi External Networks
-Pastikan `saas-network` dan `saas-db-network` sudah dibuat di host Docker:
+### Langkah 1 — Verifikasi External Network
+Pastikan `saas-network` sudah dibuat di host Docker:
 ```bash
-docker network ls | grep -E "saas-network|saas-db-network"
+docker network ls | grep saas-network
 
 # Jika belum ada (mis. setup server baru):
 docker network create saas-network
-docker network create saas-db-network
 ```
 
-### Langkah 2 — Migrasi & Seed Database BFF (Prisma)
-Jalankan migrasi skema master wilayah/referensi dan seeder sebelum atau saat rilis pertama:
-```bash
-npx prisma generate
-npx prisma migrate deploy
-npx prisma db seed
-```
-
-### Langkah 3 — Build & Jalankan Container
+### Langkah 2 — Build & Jalankan Container
 ```bash
 docker compose up -d --build
 ```
@@ -119,14 +105,10 @@ Jika aplikasi dijalankan langsung di host Linux/VPS tanpa Docker (menggunakan No
 # 1. Install dependencies bersih
 npm ci
 
-# 2. Generate Prisma Client & jalankan migrasi
-npx prisma generate
-npx prisma migrate deploy
-
-# 3. Build mode standalone produksi
+# 2. Build mode standalone produksi
 npm run build
 
-# 4. Jalankan cluster PM2 (default 2 instance di port 2011)
+# 3. Jalankan cluster PM2 (default 2 instance di port 2011)
 pm2 start ecosystem.config.cjs --env production
 
 # 5. Zero-downtime reload setelah build update berikutnya

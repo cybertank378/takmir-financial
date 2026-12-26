@@ -3,11 +3,11 @@ import { StreamPrivateFileUseCase } from "@/modules/files/application/usecases/S
 import { UploadReceiptUseCase } from "@/modules/files/application/usecases/UploadReceiptUseCase";
 import { FileAuthorizationPolicy } from "@/modules/files/domain/policies/FileAuthorizationPolicy";
 import { FileController } from "@/modules/files/infrastructure/http/FileController";
-import { PrismaFileRepository } from "@/modules/files/infrastructure/repo/PrismaFileRepository";
+import { StatelessFileRepository } from "@/modules/files/infrastructure/repo/StatelessFileRepository";
 
 export function createFileController(): FileController {
   const storage = createFileStorageService();
-  const repository = new PrismaFileRepository();
+  const repository = new StatelessFileRepository();
   const policy = new FileAuthorizationPolicy();
 
   const uploadReceiptUseCase = new UploadReceiptUseCase(storage, repository);
